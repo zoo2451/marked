@@ -50,7 +50,7 @@ Territories therefore never overlap. A territory that has been cut can be concav
 2. **Mark popup.** Click one of your marks to see when it was made and a "Remove mark" button. Clicking a friend's mark shows their name and the time.
 
 ## Platform and structure
-Web app: one `index.html` file (HTML, CSS, JavaScript) published with GitHub Pages. Libraries load from a CDN: Leaflet for the map, with CARTO light tiles from OpenStreetMap data, and polygon-clipping for cutting territories. Game state is saved in the browser's localStorage. If location is unavailable, the game starts at BYU campus.
+Web app: one `index.html` file (HTML, CSS, JavaScript) published with GitHub Pages. Libraries load from a CDN: Leaflet for the map, with OpenStreetMap tiles (no API key) shown in light gray, and polygon-clipping for cutting territories. Game state is saved in the browser's localStorage. If location is unavailable, the game starts at BYU campus.
 ```
 marked/
   index.html
