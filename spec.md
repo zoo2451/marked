@@ -42,10 +42,15 @@ All constants are named at the top of the script with their units.
 **Boards.** A board is a set of players who compete for land. Global contains every player. Each party is a board containing you and the players you picked. A mark is one real event, so it counts on every board its player belongs to. Territories, captures and records are separate on each board.
 
 **Capture.** Each board is built by replaying its members' marks in the order they were made. At each mark, if that player has a hull:
-1. The player's territory on that board becomes their whole hull.
-2. That hull is cut out of every other member's territory on that board (polygon difference). The land cut out is the amount captured from each player.
+1. **Claimed land.** On the player's first hull, the whole hull. After that: the land the hull grew by (new hull minus the hull before this mark), plus the part of the new hull within 600 ft of the new mark. "Within 600 ft" uses a regular 64-sided polygon of radius 600 ft centered on the mark.
+2. The claimed land is added to the player's territory on that board.
+3. The claimed land is cut out of every other member's territory on that board (polygon difference). The land cut out is the amount captured from each player.
 
-Territories on a board never overlap. A cut territory can be concave, have holes, or be split into pieces. Whoever marked most recently owns the land where hulls overlap. Players who aren't members of a board can't take land on it.
+Territories on a board never overlap. A cut territory can be concave, have holes, or be split into pieces. Land someone cuts out of yours stays theirs until you mark within 600 ft of it or your hull grows over it; a new mark far away doesn't bring it back. Players who aren't members of a board can't take land on it.
+
+**Rounding.** Before and after each clipping step, polygon corners are rounded to a 0.5 ft grid and pieces or holes under 25 ft² are dropped. Without this, the clipping library fails on long games. Rounding can leave overlaps under 0.05 acres along shared borders, which is below the 0.1 acre the app displays.
+
+*Proposed 2026-12-03 by Caleb Chandler, waiting on Charlie: claimed land is only the hull's growth plus land within 600 ft of the new mark (previously the player's whole hull), with rounding.*
 
 **Remove a mark.** Every board the player belongs to is rebuilt by replay as if that mark had never been made. *(Replaces the previous rule, which kept your remaining land and gave the rest to no one.)*
 
@@ -132,11 +137,19 @@ Run in order after `blankGame()`.
 |---|---|---|
 | C1 | jake: (0,0), (1000,0), (1000,1000), (0,1000) | Jake 23.0 acres |
 | C2 | you: (500,0), (1500,0), (1500,1000), (500,1000) | You 23.0 acres; Jake 11.5; acres won 11.5. The 3rd mark takes 2.9 acres and the 4th shows "You took 8.6 acres from Jake." |
-| C3 | jake: (2000,500) | Jake 34.4 acres; you 2.9, in two separate pieces; "Jake took 20.1 acres from you."; acres lost 20.1 |
-| C4 | you: (1000,500) | You 23.0 acres again; Jake 14.3 |
+| C3 | jake: (2000,500) | Jake claims only his new wedge: Jake 23.0 acres (2 pieces); you 14.3 (3 pieces touching at corners); "Jake took 8.6 acres from you."; acres lost 8.6 |
+| C4 | you: (1000,500) | the wedge is within 600 ft of this mark, so you take it back: "You took 8.6 acres from Jake."; you 23.0 acres; Jake 14.3 |
 | C5 | check no overlap | You + Jake = 37.3 acres, the area of the two hulls combined |
 | C6 | remove your mark at (1500,1000) | replayed without it: You 11.5 acres (triangle); Jake 23.9 |
-| C7 | Stats after C6 | largest ever 11.5 (the 23.0 square never happened in the replay); capture history, oldest first: you took 8.6 acres from Jake, Jake took 10.5 from you, you took 10.5 from Jake |
+| C7 | Stats after C6 | largest ever 11.5 (the 23.0 square never happened in the replay); capture history, oldest first: you took 8.6 acres from Jake, Jake took 1.9 from you, you took 1.9 from Jake |
+
+### Rejoining cut-off land (known answers)
+Run in order after `blankGame()`.
+| # | Action | Expected |
+|---|---|---|
+| R1 | you: (0,0), (1000,0), (1000,1000), (0,1000); then jake: (700,700), (1400,700), (1400,1200), (700,1200) | your dot at (1000,1000) is inside Jake's land; you 20.9 acres; Jake 8.0 |
+| R2 | you: (−2000,0) (far from the cut-off dot) | your hull grows: you 43.8 acres; Jake still 8.0; no capture message |
+| R3 | you: (900,900) (141 ft from the cut-off dot) | "You took 2.1 acres from Jake."; you 45.9; Jake 6.0; the dot is back inside your land |
 
 ### Records and names
 - N1: After G4, Stats shows current 23.0 acres, perimeter 4,000 ft, largest ever 23.0 acres, and 5 marks.
@@ -234,6 +247,12 @@ Run after `blankGame()`.
 - X6: Remove one of 200 marks → the replay finishes in under 2 seconds.
 - X7: On an iPhone (Safari) and an Android phone (Chrome): every screen is usable one-handed, nothing is cut off, pinch zoom works, and no tap ever creates a mark by accident.
 - X8: Create 10 parties → the board selector lists them all, and switching is instant.
+- X9: 8 random games of 200 marks among 3 players, then remove one mark → no clipping errors in the console, and overlap between any two territories under 0.05 acres.
+
+### Validation results, reclaim-near branch (2026-12-03, Caleb Chandler)
+- **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.
+- **X9:** 0 clipping errors in 8 random games; overlaps 0.007–0.024 acres. Before rounding was added, the same test hit 4–60 errors per game, real overlaps up to 1.5 acres, and one 11-second replay.
+- **X5/X6 are slower under this rule:** on a laptop, 200 marks take about 6 ms each, and replay after a removal takes about 1.1 s. That is within the 2 s limit, but phones are typically 2–4 times slower, so X6 may fail on a phone with a 200-mark game. Not yet measured on a phone.
 
 ### Validation results (2026-12-03, Caleb Chandler)
 - **Automated, 83 checks passed:** all G, C, N, P and L cases; M2, M5, M10–M14; W1; F1–F3 and F5; B1; X5 (slowest mark 2 ms) and X6 (replay after removal under 50 ms). These run the app's real code in Node with the known answers above.

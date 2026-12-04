@@ -163,6 +163,10 @@ const FT2_PER_ACRE = 43560;             // ft² per acre
 const FT_PER_M = 3.28084;               // ft per meter (the browser reports location accuracy in meters)
 const MIN_TERRITORY_FT2 = 1;            // ft²: hulls smaller than this (marks in a line) are not territory
 const MARKS_TO_CLAIM = 3;               // marks a player needs before they have territory
+const RECLAIM_RADIUS_FT = 600;          // ft: a new mark claims the part of its hull within this distance of it
+const RECLAIM_SIDES = 64;               // sides of the regular polygon used as the 600 ft circle
+const SNAP_FT = 0.5;                    // ft: polygon corners are rounded to this grid so clipping stays numerically stable
+const MIN_PIECE_FT2 = 25;               // ft²: territory pieces or holes smaller than this are dropped as slivers
 const FRIEND_TICK_MS = 25000;           // ms between simulated-player marks
 const FRIEND_TARGETS_YOU = 0.4;         // probability (0–1) that a simulated mark lands near one of yours
 const FRIEND_NEAR_YOU_FT = 1000;        // ft: max east/north offset of that mark from the mark it targets
@@ -308,7 +312,7 @@ function hull(marks) {
   const hl = lower.slice(0, -1).concat(upper.slice(0, -1));
   return hl.length >= 3 && ringFt2(hl) >= MIN_TERRITORY_FT2 ? hl : null;
 }
-const asMulti = hl => [[[...hl, hl[0]]]];
+const asMulti = hl => tidy([[[...hl, hl[0]]]]);
 
 // Area of a MultiPolygon in acres: outer rings minus holes
 function acres(multi) {
@@ -338,8 +342,27 @@ function bbox(multi) {
 }
 const boxesOverlap = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
+// Round corners to the SNAP_FT grid, drop repeated corners and sliver pieces/holes
+function tidy(multi) {
+  const out = [];
+  for (const poly of multi) {
+    const rings = [];
+    poly.forEach((ring, i) => {
+      const r = [];
+      for (const [x, y] of ring) {
+        const q = [Math.round(x / SNAP_FT) * SNAP_FT, Math.round(y / SNAP_FT) * SNAP_FT];
+        const last = r[r.length - 1];
+        if (!last || last[0] !== q[0] || last[1] !== q[1]) r.push(q);
+      }
+      if (r.length >= 4 && ringFt2(r) >= MIN_PIECE_FT2) rings.push(r);
+      else if (i === 0) rings.length = 0, rings.push(null);
+    });
+    if (rings[0]) out.push(rings);
+  }
+  return out;
+}
 function clip(fn, fallback) {
-  try { return fn(); } catch (e) { console.warn('Polygon clipping failed', e); return fallback; }
+  try { return tidy(fn()); } catch (e) { console.warn('Polygon clipping failed', e); return fallback; }
 }
 
 // ---------- Boards and replay ----------
@@ -350,29 +373,48 @@ function membersOf(boardId) {
 }
 
 function newBoard(boardId) {
-  const b = { id: boardId, members: membersOf(boardId), marksBy: {}, regions: {}, boxes: {},
+  const b = { id: boardId, members: membersOf(boardId), marksBy: {}, regions: {}, boxes: {}, hulls: {},
               captures: [], history: [], largest: 0, won: 0, lost: 0 };
   for (const p of b.members) { b.marksBy[p] = []; b.regions[p] = []; }
   return b;
 }
 
+// Regular polygon approximating a circle of RECLAIM_RADIUS_FT around a point (feet)
+function reclaimCircle([cx, cy]) {
+  const ring = [];
+  for (let i = 0; i < RECLAIM_SIDES; i++) { const a = 2 * Math.PI * i / RECLAIM_SIDES; ring.push([cx + RECLAIM_RADIUS_FT * Math.cos(a), cy + RECLAIM_RADIUS_FT * Math.sin(a)]); }
+  ring.push(ring[0]);
+  return tidy([[ring]]);
+}
+
 // Capture rule for one mark on one board. Returns null if the player isn't on this board, else [{ id, acres }] lost by others.
+// Claimed land = the whole hull the first time; after that, the hull's growth plus the hull within 600 ft of the new mark.
 function stepBoard(b, m) {
   if (!b.members.has(m.player)) return null;
   const p = m.player;
   b.marksBy[p].push(m);
   const hl = hull(b.marksBy[p]);
   if (!hl) return [];
-  const land = asMulti(hl), landBox = bbox(land), losses = [];
+  const newHull = asMulti(hl), oldHull = b.hulls[p];
+  b.hulls[p] = newHull;
+  let claim = newHull;
+  if (oldHull) {
+    const growth = clip(() => polygonClipping.difference(newHull, oldHull), []);
+    const near = clip(() => polygonClipping.intersection(newHull, reclaimCircle(toFeet(m.lat, m.lng))), []);
+    claim = growth.length && near.length ? clip(() => polygonClipping.union(growth, near), growth) : (growth.length ? growth : near);
+  }
+  if (!claim.length) return [];
+  const claimBox = bbox(claim), losses = [];
   for (const o of b.members) {
-    if (o === p || !b.regions[o].length || !boxesOverlap(landBox, b.boxes[o])) continue;
+    if (o === p || !b.regions[o].length || !boxesOverlap(claimBox, b.boxes[o])) continue;
     const before = acres(b.regions[o]);
-    b.regions[o] = clip(() => polygonClipping.difference(b.regions[o], land), b.regions[o]);
+    b.regions[o] = clip(() => polygonClipping.difference(b.regions[o], claim), b.regions[o]);
     b.boxes[o] = bbox(b.regions[o]);
     const lost = before - acres(b.regions[o]);
     if (lost > 1e-9) losses.push({ id: o, acres: lost });
   }
-  b.regions[p] = land; b.boxes[p] = landBox;
+  b.regions[p] = b.regions[p].length ? clip(() => polygonClipping.union(b.regions[p], claim), b.regions[p]) : claim;
+  b.boxes[p] = bbox(b.regions[p]);
   for (const l of losses) {
     if (p === 'you') b.won += l.acres;
     if (l.id === 'you') b.lost += l.acres;

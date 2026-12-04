@@ -72,3 +72,10 @@
 
 **Summary of response:** This would change the capture rule in Calculations, so asked Caleb which behavior he wants before changing the spec or code. Nothing changed yet for this prompt.
 **Files changed:** prompt-logs/cjchand11.md (log entry only)
+
+## 2026-12-03 23:47
+**Prompt (answer to the question about cut-off dots):**
+> Rejoin only near it
+
+**Summary of response:** On a new reclaim-near branch (needs Charlie's OK, since it changes Calculations), changed the capture rule: a new mark claims only its hull's growth plus the hull within 600 ft of the mark, so cut-off land returns only when you mark near it. Checked expected answers with an independent model, updated spec cases C3, C4 and C7, and added R1–R3. A random stress test found the clipping library failing (4–60 times per game, overlaps up to 1.5 acres); fixed by rounding corners to 0.5 ft and dropping slivers, giving 0 failures. 100 automated checks pass. Replay after removal is now about 1.1 s on a laptop and may exceed 2 s on phones. Pushed the branch; not merged.
+**Files changed:** marked/index.html, marked/spec.md, prompt-logs/cjchand11.md
