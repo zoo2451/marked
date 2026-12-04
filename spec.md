@@ -17,7 +17,7 @@ College students playing with friends, on a phone or laptop. They know how to us
 | Mark your territory | big button. Puts a draft pin at your tracked location, or at the map center if location is off. Drag the pin, or tap the map, to move it anywhere (no distance limit). Save creates the mark; Cancel discards it. Tapping the map never creates a mark | latitude, longitude; time = when you press Save |
 | Remove mark | click one of your marks → "Remove mark" | — |
 | Territory name | asked on the welcome screen at first start; editable any time from the ✎ next to it in the card | 1–30 characters, trimmed; blank means "Your territory" |
-| Board | dropdown in the card and on the Stats screen | "Global" or one of your parties |
+| Board | dropdown in the card, and Open in Parties | "Global" or one of your parties |
 | New party | Parties screen: name plus checkboxes of players | name 1–30 characters; at least 1 other player |
 | Delete party | Parties screen, with a confirm dialog | — |
 | Mark name | text box in the mark popup, optional | 0–40 characters, trimmed; blank shows "Unnamed spot" |
@@ -71,9 +71,10 @@ Territories on a board never overlap. A cut territory can be concave, have holes
 
 ## Outputs
 - Full-screen map of the selected board. Each member's territory is a shaded polygon in their color, with a hover tooltip showing the territory name, the player, and the area in acres. Marks are dots; a mark with a photo has a small camera badge, and one with comments shows a comment count. Landmarks are small flags, filled in once you've unlocked them. Your live location is a blue dot with a pale circle showing its accuracy; the card shows the accuracy in ft, or "Location off".
-- Card: app name, board selector, your territory name with ✎, your acres, marks, acres taken, location status, the "Mark your territory" button, and links to Feed, Stats and Parties. On wide screens the card also shows the leaderboard for that board, ranked by acres; on phones the leaderboard is at the top of Stats.
+- Card: app name, board selector, your territory name with ✎, your acres, marks, acres taken, location status, the "Mark your territory" button, and links to Feed, Stats and Parties. On wide screens the card also shows the leaderboard for that board, ranked by acres.
 - A short message after each mark about that mark only, for the selected board: "You took 8.6 acres from Jake.", "Jake took 2.3 acres from you.", "Landmark unlocked: Squirrel HQ!", "Marked. 1 more to claim land.", or a warning that your marks are in a line.
-- Stats screen for the selected board: leaderboard, records, capture history, and landmarks (unlocked count out of 8, each with its unlock time and whether you hold it now).
+- Stats screen, personal and always for the Global board (whatever board the map shows): your records, your capture history, and landmarks (unlocked count out of 8, each with its unlock time and whether you hold it now). No other players' rankings.
+- Leaderboards in the Parties screen: one for Global and one under each party, ranked by acres.
 - Feed for the selected board, newest first, up to 100 items: marks made by its members (with the mark's name and photo thumbnail), comments, every capture between any two members of 0.05 acres or more (e.g. "Maria took 3.2 acres from Jake"), and your landmark unlocks. Each item shows its time.
 
 ## Screens
@@ -83,8 +84,8 @@ Designed for phones first (one hand, buttons at least 44 px tall); on wide scree
 3. **New mark.** After "Mark your territory": a draggable pin appears and a sheet slides up from the bottom (half the screen on phones, so the pin stays visible) with Name, Description, Add photo, Save and Cancel, plus the hint "Drag the pin or tap the map to adjust." The map zooms in on the pin.
 4. **Mark details.** Tap any mark to open its sheet: name, player, date and time, description, photo (tap for full size), comments oldest first with author and time, and a comment box with Post. Your own marks also have Edit and Remove mark; removing asks for confirmation if the mark has a photo or comments.
 5. **Feed.** A sheet listing what's happening on the selected board. Tapping an item closes the sheet, flies the map to that mark and opens its details.
-6. **Stats.** A sheet with its own board selector and four sections: Leaderboard, Records, Capture history (newest first), Landmarks.
-7. **Parties.** A sheet listing your parties, each with its members, Open and Delete, plus a "New party" form (name plus player checkboxes). Creating a party switches the map to it.
+6. **Stats.** A personal sheet with three sections, always for Global: Records, Capture history (newest first), Landmarks. No board selector and no leaderboard.
+7. **Parties.** A sheet that starts with the Global leaderboard (with Open), then lists your parties, each with its members, its own leaderboard, Open and Delete, then a "New party" form (name plus player checkboxes). Creating a party switches the map to it.
 
 ## Platform and structure
 Web app: one `index.html` file (HTML, CSS, JavaScript) published with GitHub Pages. Libraries load from a CDN: Leaflet for the map, with OpenStreetMap tiles (no API key) shown in light gray, and polygon-clipping for cutting territories. Game state (marks and their names, descriptions and comments, territory names, parties, landmarks) is saved in the browser's localStorage. Photos are saved in the browser's IndexedDB, which holds far more than localStorage's roughly 5 MB, so photos can't crowd out the game. All user text is shown as plain text, never as HTML. Territories are rebuilt from marks by replay and cached until marks or parties change. If location is unavailable, the game starts at BYU campus. Location tracking needs HTTPS, which GitHub Pages provides, and only runs while the page is open.
@@ -139,6 +140,7 @@ Run in order after `blankGame()`.
 
 ### Records and names
 - N1: After G4, Stats shows current 23.0 acres, perimeter 4,000 ft, largest ever 23.0 acres, and 5 marks.
+- N5: Switch the map to a party, then open Stats → it still shows your Global records; there's no board selector and no leaderboard.
 - N2: Name your territory "North Campus" → the tooltip, leaderboard and Stats all show "North Campus".
 - N3: Name it `<b>hi</b>` → shown as the literal text, not bold.
 - N4: A 40-character name is cut to 30; a blank name shows "Your territory".
@@ -153,6 +155,7 @@ Run in order after `blankGame()`.
 | P4 | maria: (3000,0), (3000,500), (3500,0) | Roommates unchanged; Global shows Maria's new land |
 | P5 | delete Roommates | the party is gone, the map returns to Global, and Global is unchanged |
 | P6 | try to create a party with no other players checked, or no name | blocked, with a message saying why |
+| P7 | open Parties with one party | Global leaderboard (all 6 players) at the top; the party shows only its members, ranked by that party's acres |
 
 ### Landmarks
 Run in order after `blankGame()`.

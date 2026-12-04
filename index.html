@@ -889,12 +889,11 @@ function leaderRows(b) {
 }
 
 function statsView() {
-  const b = board(), you = b.regions.you;
+  const b = boards.global, you = b.regions.you;   // Stats are personal and always for Global
   const kv = (k, v) => h('div', { class: 'kv' }, h('span', {}, k), h('b', {}, v));
   const unlockedCount = state.landmarks.filter(lm => state.unlocked[lm.id]).length;
   return [
-    sheetHeader('Stats', true),
-    h('h3', {}, 'Leaderboard'), ...leaderRows(b),
+    sheetHeader('Your stats', false),
     h('h3', {}, 'Records'),
     kv('Territory', territoryName('you')),
     kv('Current territory', fmtAcres(acres(you))),
@@ -928,12 +927,17 @@ function partiesView() {
   return [
     sheetHeader('Parties', false),
     h('p', { class: 'hint' }, 'Play against only the people you pick. Your marks count everywhere; land is separate on each board.'),
+    h('div', { class: 'item' },
+      h('div', { class: 'top' }, h('b', {}, 'Global · everyone'), h('button', { class: 'btn ghost', onclick: () => { setBoard('global'); closeSheet(); } }, 'Open')),
+      ...leaderRows(boards.global)),
     h('h3', {}, 'Your parties'),
-    ...(state.parties.length ? state.parties.map(p => h('div', { class: 'item top' },
-      h('div', { style: 'min-width:0' }, h('b', {}, p.name), h('span', { class: 'when' }, ['You', ...p.members.map(id => DEF[id].name)].join(', '))),
+    ...(state.parties.length ? state.parties.map(p => h('div', { class: 'item' },
       h('div', { class: 'top' },
-        h('button', { class: 'btn ghost', onclick: () => { setBoard(p.id); closeSheet(); } }, 'Open'),
-        h('button', { class: 'lnk red', onclick: () => { if (confirm(`Delete the party "${p.name}"?`)) { deleteParty(p.id); renderSheet(); } } }, 'Delete'))))
+        h('div', { style: 'min-width:0' }, h('b', {}, p.name), h('span', { class: 'when' }, ['You', ...p.members.map(id => DEF[id].name)].join(', '))),
+        h('div', { class: 'top' },
+          h('button', { class: 'btn ghost', onclick: () => { setBoard(p.id); closeSheet(); } }, 'Open'),
+          h('button', { class: 'lnk red', onclick: () => { if (confirm(`Delete the party "${p.name}"?`)) { deleteParty(p.id); renderSheet(); } } }, 'Delete'))),
+      ...leaderRows(boards[p.id])))
       : [h('div', { class: 'item muted' }, 'No parties yet.')]),
     h('h3', {}, 'New party'),
     name,

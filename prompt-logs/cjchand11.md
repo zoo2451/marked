@@ -58,3 +58,17 @@
 
 **Summary of response:** Recorded Caleb's agreement in spec.md, then asked three questions (answers: no drag limit, pin at map center when location is off, go live once checks pass). Specced and built location tracking, the "Mark your territory" draggable-pin flow (map taps never create marks), a welcome screen that asks for the territory name, a rename button, the Feed, bottom sheets instead of map popups, and a phone-first layout. Fixed the marker drift (a CSS rule had moved Leaflet's icons). All 83 automated checks pass and the browser checks pass at phone size. Merged into main and pushed live.
 **Files changed:** marked/index.html, marked/spec.md, prompt-logs/cjchand11.md
+
+## 2026-12-03 23:41
+**Prompt:**
+> the stats will only be personal
+
+**Summary of response:** Asked what that meant (answers: personal and Global only; leaderboards go into each party). Stats now shows only your Global records, capture history and landmarks, with no board selector or leaderboard; the Parties screen shows a Global leaderboard plus one under each party. Updated spec Outputs, Screens and Inputs (Calculations unchanged) and added cases N5 and P7. All 89 automated checks pass; pushed live.
+**Files changed:** marked/index.html, marked/spec.md, prompt-logs/cjchand11.md
+
+## 2026-12-03 23:41
+**Prompt:**
+> If a dot gets totally cut off by another player, the dot won't automatically rejoin the territory until you put a another dot near it
+
+**Summary of response:** This would change the capture rule in Calculations, so asked Caleb which behavior he wants before changing the spec or code. Nothing changed yet for this prompt.
+**Files changed:** prompt-logs/cjchand11.md (log entry only)
