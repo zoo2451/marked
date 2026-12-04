@@ -50,7 +50,7 @@ Territories on a board never overlap. A cut territory can be concave, have holes
 
 **Rounding.** Before and after each clipping step, polygon corners are rounded to a 0.5 ft grid and pieces or holes under 25 ft² are dropped. Without this, the clipping library fails on long games. Rounding can leave overlaps under 0.05 acres along shared borders, which is below the 0.1 acre the app displays.
 
-*Proposed 2026-12-03 by Caleb Chandler, waiting on Charlie: claimed land is only the hull's growth plus land within 600 ft of the new mark (previously the player's whole hull), with rounding.*
+*Proposed 2026-12-03 by Caleb Chandler and approved by Charlie Wilson: claimed land is only the hull's growth plus land within 600 ft of the new mark (previously the player's whole hull), with rounding.*
 
 **Remove a mark.** Every board the player belongs to is rebuilt by replay as if that mark had never been made. *(Replaces the previous rule, which kept your remaining land and gave the rest to no one.)*
 
@@ -249,7 +249,7 @@ Run after `blankGame()`.
 - X8: Create 10 parties → the board selector lists them all, and switching is instant.
 - X9: 8 random games of 200 marks among 3 players, then remove one mark → no clipping errors in the console, and overlap between any two territories under 0.05 acres.
 
-### Validation results, reclaim-near branch (2026-12-03, Caleb Chandler)
+### Validation results, near-reclaim rule (2026-12-03, Caleb Chandler; approved by Charlie Wilson and merged into main)
 - **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.
 - **X9:** 0 clipping errors in 8 random games; overlaps 0.007–0.024 acres. Before rounding was added, the same test hit 4–60 errors per game, real overlaps up to 1.5 acres, and one 11-second replay.
 - **X5/X6 are slower under this rule:** on a laptop, 200 marks take about 6 ms each, and replay after a removal takes about 1.1 s. That is within the 2 s limit, but phones are typically 2–4 times slower, so X6 may fail on a phone with a 200-mark game. Not yet measured on a phone.
