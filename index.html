@@ -6,366 +6,320 @@
 <title>Marked: Claim Your Territory</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; display: flex; height: 100vh; background: #111827; color: #e5e7eb; }
-  #sidebar { width: 340px; min-width: 340px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-  #map { flex: 1; }
-  h1 { font-size: 22px; color: #facc15; }
-  h1 span { font-size: 13px; color: #9ca3af; display: block; font-weight: normal; margin-top: 2px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; margin-bottom: 8px; }
-  .card { background: #1f2937; border-radius: 10px; padding: 12px; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center; }
-  .stat b { display: block; font-size: 20px; color: #facc15; }
-  .stat small { color: #9ca3af; font-size: 11px; }
-  button { background: #facc15; color: #111827; border: none; border-radius: 8px; padding: 10px 12px; font-weight: 600; cursor: pointer; width: 100%; font-size: 14px; }
-  button:hover { filter: brightness(1.1); }
-  button.secondary { background: #374151; color: #e5e7eb; }
-  button.danger { background: #ef4444; color: white; }
-  button.small { width: auto; padding: 6px 10px; font-size: 12px; }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #374151; font-size: 14px; }
-  .row:last-child { border-bottom: none; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-  .grow { flex: 1; }
-  .muted { color: #9ca3af; font-size: 12px; }
-  .hint { font-size: 13px; color: #9ca3af; line-height: 1.4; }
-  .progress { height: 8px; background: #374151; border-radius: 4px; overflow: hidden; margin-top: 8px; }
-  .progress div { height: 100%; background: #facc15; transition: width .3s; }
-  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2937; border: 1px solid #facc15; padding: 10px 16px; border-radius: 8px; z-index: 2000; opacity: 0; transition: opacity .3s; pointer-events: none; font-size: 14px; }
+  html, body { height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #111827; }
+  #map { position: fixed; inset: 0; cursor: crosshair; background: #f5f5f3; }
+
+  #panel { position: fixed; top: 16px; left: 16px; z-index: 1000; width: 260px; padding: 18px;
+           background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 16px;
+           box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+  .brand { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #6b7280; }
+  .acres { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .acres small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: #6b7280; margin-left: 4px; }
+  .sub { font-size: 13px; color: #6b7280; margin-top: 6px; line-height: 1.4; }
+  button.primary { width: 100%; margin-top: 14px; padding: 11px; border: 0; border-radius: 10px; background: #111827;
+                   color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button.primary:hover { background: #374151; }
+  .board { margin-top: 16px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+  .row .name { flex: 1; }
+  .row .val { color: #6b7280; font-variant-numeric: tabular-nums; }
+  .row.me .name { font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .reset { display: block; margin-top: 10px; padding: 0; background: none; border: 0; color: #9ca3af; font: inherit; font-size: 12px; cursor: pointer; }
+  .reset:hover { color: #ef4444; }
+
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2000; max-width: 90vw;
+           padding: 10px 16px; border-radius: 999px; background: #111827; color: #fff; font-size: 14px;
+           opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.show { opacity: 1; }
-  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 3000; }
-  #modal.show { display: flex; }
-  .modal-box { background: #1f2937; border-radius: 14px; padding: 24px; width: 360px; text-align: center; }
-  .modal-box h3 { font-size: 20px; margin-bottom: 6px; }
-  #tapBtn { font-size: 26px; padding: 30px; margin: 16px 0; }
-  .big { font-size: 40px; font-weight: 700; color: #facc15; }
-  .vs { display: flex; justify-content: space-around; margin: 12px 0; }
-  .marklist { max-height: 180px; overflow-y: auto; }
-  @media (max-width: 760px) { body { flex-direction: column-reverse; } #sidebar { width: 100%; min-width: 0; height: 50vh; } }
+
+  .leaflet-popup-content { font: 13px/1.5 system-ui, sans-serif; }
+  .linkbtn { margin-top: 4px; padding: 0; background: none; border: 0; color: #ef4444; font: inherit; cursor: pointer; }
+
+  @media (max-width: 600px) {
+    #panel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
+    #toast { bottom: auto; top: 16px; }
+  }
 </style>
 </head>
 <body>
-<div id="sidebar">
-  <h1>💧 Marked <span>Mark your spots. Claim your turf. Defend it.</span></h1>
-
-  <div class="card">
-    <h2>You</h2>
-    <div class="stats">
-      <div class="stat"><b id="sMarks">0</b><small>marks</small></div>
-      <div class="stat"><b id="sArea">0</b><small>acres owned</small></div>
-      <div class="stat"><b id="sWins">0</b><small>battles won</small></div>
-    </div>
-    <div id="unlockBox">
-      <div class="progress"><div id="unlockBar" style="width:0%"></div></div>
-      <p class="hint" id="unlockText" style="margin-top:6px"></p>
-    </div>
-  </div>
-
-  <div class="card" style="display:flex; flex-direction:column; gap:8px">
-    <button id="btnLocate">📍 Mark at my location</button>
-    <p class="hint">Or click anywhere on the map to drop a mark there.</p>
-  </div>
-
-  <div class="card">
-    <h2>⚔️ Contested borders</h2>
-    <div id="battles"></div>
-  </div>
-
-  <div class="card">
-    <h2>🏆 Leaderboard</h2>
-    <div id="leaderboard"></div>
-  </div>
-
-  <div class="card">
-    <h2>Your marks</h2>
-    <div id="marks" class="marklist"></div>
-  </div>
-
-  <button class="secondary" id="btnReset">Reset game</button>
-</div>
 <div id="map"></div>
+
+<div id="panel">
+  <div class="brand">Marked</div>
+  <div class="acres"><span id="acres">0.0</span><small>acres</small></div>
+  <div class="sub" id="sub"></div>
+  <button class="primary" id="btnLocate">Mark my location</button>
+  <div class="board" id="board"></div>
+  <button class="reset" id="btnReset">Reset game</button>
+</div>
 <div id="toast"></div>
 
-<div id="modal">
-  <div class="modal-box" id="modalBox"></div>
-</div>
-
 <script>
-// ---------- Config ----------
-const STORE_KEY = 'marked-game-v1';
-const DEFAULT_CENTER = [40.7128, -74.0060];
-const MARKS_TO_CLAIM = 3;
-const BOT_TICK_MS = 25000;
-const BATTLE_SECONDS = 5;
+// ---------- Constants (see spec.md, Calculations) ----------
+const FT_PER_DEG_LAT = 362664;          // ft per degree of latitude
+const FT_PER_DEG_LNG_EQUATOR = 365223;  // ft per degree of longitude at the equator (× cos(start latitude) elsewhere)
+const FT2_PER_ACRE = 43560;             // ft² per acre
+const MIN_TERRITORY_FT2 = 1;            // ft²: hulls smaller than this (marks in a line) are not territory
+const MARKS_TO_CLAIM = 3;               // marks a player needs before they have territory
+const FRIEND_TICK_MS = 25000;           // ms between simulated-friend marks
+const FRIEND_TARGETS_YOU = 0.4;         // probability (0–1) that a friend's new mark lands near one of yours
+const FRIEND_NEAR_YOU_FT = 1000;        // ft: max east/north offset of that mark from the mark it targets
+const FRIEND_NEAR_SELF_FT = 2500;       // ft: max east/north offset of other friend marks from their own center
+const FRIEND_SEED_RADIUS_FT = 2600;     // ft: distance of each friend's starting area from the start point
+const FRIEND_SEED_SPREAD_FT = 2000;     // ft: max east/north offset of each starting mark from that area's center
+const MIN_ANNOUNCE_ACRES = 0.05;        // acres: smaller captures are not announced
+const DEFAULT_CENTER = [40.2338, -111.6585]; // degrees lat, lng: BYU campus, used if location is unavailable
+const START_ZOOM = 15;                  // Leaflet zoom level
+const STORE_KEY = 'marked-v2';
 
-const PLAYER_DEFS = [
-  { id: 'you',   name: 'You',   color: '#facc15', bot: false },
-  { id: 'jake',  name: 'Jake',  color: '#3b82f6', bot: true, skill: 7 },
-  { id: 'maria', name: 'Maria', color: '#ec4899', bot: true, skill: 6 },
-  { id: 'tyler', name: 'Tyler', color: '#22c55e', bot: true, skill: 5 },
+const PLAYERS = [
+  { id: 'you',   name: 'You',   color: '#4f46e5', bot: false },
+  { id: 'jake',  name: 'Jake',  color: '#0ea5e9', bot: true },
+  { id: 'maria', name: 'Maria', color: '#f43f5e', bot: true },
+  { id: 'tyler', name: 'Tyler', color: '#f59e0b', bot: true },
 ];
+const DEF = Object.fromEntries(PLAYERS.map(d => [d.id, d]));
 
 // ---------- State ----------
-let state = load() || null;
-const map = L.map('map').setView(DEFAULT_CENTER, 14);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+// state.players[id] = { marks: [{id, lat, lng, t}], region: MultiPolygon in feet, taken: acres captured from others }
+let state = load();
+let friendsPaused = false;
+
+const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, START_ZOOM);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  maxZoom: 20, subdomains: 'abcd',
+  attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
-
-function newState(center) {
-  const s = { center, players: {} };
-  PLAYER_DEFS.forEach(p => s.players[p.id] = { ...p, marks: [], wins: 0 });
-  // Seed simulated friends around the start point so borders collide
-  ['jake', 'maria', 'tyler'].forEach((id, i) => {
-    const angle = (i / 3) * Math.PI * 2;
-    const cLat = center[0] + Math.sin(angle) * 0.008;
-    const cLng = center[1] + Math.cos(angle) * 0.010;
-    const n = 3 + Math.floor(Math.random() * 3);
-    for (let k = 0; k < n; k++) {
-      s.players[id].marks.push(mark(cLat + rand(-0.007, 0.007), cLng + rand(-0.009, 0.009), Date.now() - rand(1, 72) * 3600e3));
-    }
-  });
-  return s;
-}
 
 function mark(lat, lng, t = Date.now()) { return { id: Math.random().toString(36).slice(2, 9), lat, lng, t }; }
 function rand(a, b) { return a + Math.random() * (b - a); }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-function load() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; } }
-
-// ---------- Geometry ----------
-// Project lat/lng to local meters so area and hull math are accurate at city scale
-function proj(p) {
-  const lat0 = state.center[0] * Math.PI / 180;
-  return { x: p.lng * 111320 * Math.cos(lat0), y: p.lat * 110540, ref: p };
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    return s && s.center && PLAYERS.every(d => s.players?.[d.id]?.region) ? s : null;
+  } catch { return null; }
 }
 
-// Convex hull (Andrew's monotone chain): the "triangulated" territory
+// ---------- Geometry (all in feet, east = x, north = y, origin at the start point) ----------
+function cosLat0() { return Math.cos(state.center[0] * Math.PI / 180); }
+function toFeet(lat, lng) {
+  return [(lng - state.center[1]) * FT_PER_DEG_LNG_EQUATOR * cosLat0(), (lat - state.center[0]) * FT_PER_DEG_LAT];
+}
+function toLatLng([x, y]) {
+  return [state.center[0] + y / FT_PER_DEG_LAT, state.center[1] + x / (FT_PER_DEG_LNG_EQUATOR * cosLat0())];
+}
+
+// Shoelace formula: area of one ring in ft²
+function ringFt2(r) {
+  let a = 0;
+  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; }
+  return Math.abs(a) / 2;
+}
+
+// Convex hull (Andrew's monotone chain). Returns ring of [x, y] in feet, or null if no territory.
 function hull(marks) {
   if (marks.length < MARKS_TO_CLAIM) return null;
-  const pts = marks.map(proj).sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const pts = marks.map(m => toFeet(m.lat, m.lng)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const lower = [], upper = [];
   for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
   for (const p of pts.slice().reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
   const h = lower.slice(0, -1).concat(upper.slice(0, -1));
-  return h.length >= 3 ? h : null;
+  return h.length >= 3 && ringFt2(h) >= MIN_TERRITORY_FT2 ? h : null;
+}
+const asMulti = h => [[[...h, h[0]]]];
+
+// Area of a MultiPolygon in acres: outer rings minus holes
+function acres(multi) {
+  let ft2 = 0;
+  for (const poly of multi) poly.forEach((ring, i) => { ft2 += (i === 0 ? 1 : -1) * ringFt2(ring); });
+  return ft2 / FT2_PER_ACRE;
 }
 
-function areaAcres(h) {
-  if (!h) return 0;
-  let a = 0;
-  for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length]; a += p.x * q.y - q.x * p.y; }
-  return Math.abs(a) / 2 / 4046.856; // m² → acres
+function clip(fn, fallback) {
+  try { return fn(); } catch (e) { console.warn('Polygon clipping failed', e); return fallback; }
 }
 
-function pointInPoly(pt, h) {
-  let inside = false;
-  for (let i = 0, j = h.length - 1; i < h.length; j = i++) {
-    const a = h[i], b = h[j];
-    if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+// Capture rule: the player's whole hull becomes their territory and is cut out of every other player's.
+// Returns [{ id, acres }] for each player who lost land.
+function claim(id) {
+  const p = state.players[id], h = hull(p.marks);
+  if (!h) { p.region = []; return []; }
+  const land = asMulti(h), losses = [];
+  for (const d of PLAYERS) {
+    const o = state.players[d.id];
+    if (d.id === id || !o.region.length) continue;
+    const before = acres(o.region);
+    o.region = clip(() => polygonClipping.difference(o.region, land), o.region);
+    const lost = before - acres(o.region);
+    if (lost > 1e-9) losses.push({ id: d.id, acres: lost });
   }
-  return inside;
-}
-
-function segIntersect(p1, p2, p3, p4) {
-  const d = (a, b, c) => (c.x - a.x) * (b.y - a.y) - (b.x - a.x) * (c.y - a.y);
-  const d1 = d(p3, p4, p1), d2 = d(p3, p4, p2), d3 = d(p1, p2, p3), d4 = d(p1, p2, p4);
-  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
-}
-
-function polysOverlap(a, b) {
-  if (!a || !b) return false;
-  if (a.some(p => pointInPoly(p, b)) || b.some(p => pointInPoly(p, a))) return true;
-  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++)
-    if (segIntersect(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true;
-  return false;
+  p.region = land;
+  p.taken += losses.reduce((s, l) => s + l.acres, 0);
+  return losses;
 }
 
 // ---------- Actions ----------
-function addMark(playerId, lat, lng) {
-  const p = state.players[playerId];
-  const before = p.marks.length;
+function addMark(id, lat, lng) {
+  const p = state.players[id];
   p.marks.push(mark(lat, lng));
+  const losses = claim(id);
   save(); render();
-  if (playerId === 'you') {
-    if (before + 1 === MARKS_TO_CLAIM) toast('🎉 Territory unlocked! Your turf is on the map.');
-    else if (before + 1 < MARKS_TO_CLAIM) toast(`Marked! ${MARKS_TO_CLAIM - before - 1} more to claim territory.`);
-    else toast('Marked! Territory updated.');
-  }
+  announce(id, losses);
 }
 
-function removeMark(id) {
+// Console helper for validation: place a mark by feet east and north of the start point
+function addMarkFeet(id, eastFt, northFt) { const [lat, lng] = toLatLng([eastFt, northFt]); addMark(id, lat, lng); }
+
+function removeMark(markId) {
   const p = state.players.you;
-  p.marks = p.marks.filter(m => m.id !== id);
+  p.marks = p.marks.filter(m => m.id !== markId);
+  const h = hull(p.marks);
+  // Your land can only shrink to the new hull; anything freed belongs to no one
+  p.region = h && p.region.length ? clip(() => polygonClipping.intersection(p.region, asMulti(h)), []) : [];
+  map.closePopup();
   save(); render();
 }
 
-function botTick() {
-  const bots = Object.values(state.players).filter(p => p.bot);
-  const bot = bots[Math.floor(Math.random() * bots.length)];
-  const you = hull(state.players.you.marks);
-  let lat, lng;
-  // Bots sometimes push toward your territory to provoke a fight
-  if (you && Math.random() < 0.4) {
-    const target = state.players.you.marks[Math.floor(Math.random() * state.players.you.marks.length)];
-    lat = target.lat + rand(-0.003, 0.003); lng = target.lng + rand(-0.003, 0.003);
-  } else if (bot.marks.length) {
-    const c = centroid(bot.marks);
-    lat = c.lat + rand(-0.008, 0.008); lng = c.lng + rand(-0.01, 0.01);
+function announce(id, losses) {
+  const big = losses.filter(l => l.acres >= MIN_ANNOUNCE_ACRES);
+  const list = big.map(l => `${l.acres.toFixed(1)} acres from ${DEF[l.id].name}`).join(' and ');
+  if (id === 'you') {
+    const n = state.players.you.marks.length;
+    if (n < MARKS_TO_CLAIM) toast(`Marked. ${MARKS_TO_CLAIM - n} more to claim land.`);
+    else if (!state.players.you.region.length) toast('Your marks are in a line. Mark somewhere off the line to claim land.');
+    else if (big.length) toast(`You took ${list}.`);
+    else toast(n === MARKS_TO_CLAIM ? 'Land claimed.' : 'Marked. Territory updated.');
   } else {
-    lat = state.center[0] + rand(-0.01, 0.01); lng = state.center[1] + rand(-0.01, 0.01);
+    const fromYou = big.find(l => l.id === 'you');
+    toast(fromYou ? `${DEF[id].name} took ${fromYou.acres.toFixed(1)} acres from you.` : `${DEF[id].name} marked new ground.`);
   }
-  bot.marks.push(mark(lat, lng));
-  save(); render();
-  toast(`${bot.name} just marked new ground 👀`);
 }
 
-function centroid(ms) {
-  return { lat: ms.reduce((s, m) => s + m.lat, 0) / ms.length, lng: ms.reduce((s, m) => s + m.lng, 0) / ms.length };
+function centerFt(marks) {
+  const pts = marks.map(m => toFeet(m.lat, m.lng));
+  return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 }
 
-// ---------- Battle ----------
-function startBattle(enemyId) {
-  const enemy = state.players[enemyId];
-  const box = document.getElementById('modalBox');
-  box.innerHTML = `
-    <h3>⚔️ Border war vs <span style="color:${enemy.color}">${enemy.name}</span></h3>
-    <p class="hint">Tap as fast as you can for ${BATTLE_SECONDS} seconds. Winner takes the marks inside the other's turf.</p>
-    <button id="goBtn" style="margin-top:16px">Start</button>
-    <button class="secondary" style="margin-top:8px" onclick="closeModal()">Retreat</button>`;
-  document.getElementById('modal').classList.add('show');
-  document.getElementById('goBtn').onclick = () => runBattle(enemy);
+function friendTick() {
+  if (!state || friendsPaused) return;
+  const bots = PLAYERS.filter(d => d.bot);
+  const id = bots[Math.floor(Math.random() * bots.length)].id;
+  const bot = state.players[id], you = state.players.you;
+  let x, y, r;
+  if (you.marks.length && Math.random() < FRIEND_TARGETS_YOU) {
+    const t = you.marks[Math.floor(Math.random() * you.marks.length)];
+    [x, y] = toFeet(t.lat, t.lng); r = FRIEND_NEAR_YOU_FT;
+  } else if (bot.marks.length) {
+    [x, y] = centerFt(bot.marks); r = FRIEND_NEAR_SELF_FT;
+  } else {
+    [x, y] = [0, 0]; r = FRIEND_NEAR_SELF_FT;
+  }
+  const [lat, lng] = toLatLng([x + rand(-r, r), y + rand(-r, r)]);
+  addMark(id, lat, lng);
 }
 
-function runBattle(enemy) {
-  let taps = 0, left = BATTLE_SECONDS * 10;
-  const box = document.getElementById('modalBox');
-  box.innerHTML = `
-    <h3>TAP!</h3>
-    <div class="big" id="timer">${BATTLE_SECONDS.toFixed(1)}</div>
-    <button id="tapBtn">💧 <span id="taps">0</span></button>`;
-  const tapBtn = document.getElementById('tapBtn');
-  tapBtn.onclick = () => { taps++; document.getElementById('taps').textContent = taps; };
-  const iv = setInterval(() => {
-    left--;
-    document.getElementById('timer').textContent = (left / 10).toFixed(1);
-    if (left <= 0) { clearInterval(iv); tapBtn.disabled = true; setTimeout(() => resolveBattle(enemy, taps), 400); }
-  }, 100);
+// Console helpers for validation
+function pauseFriends(on = true) { friendsPaused = on; return on ? 'Friends paused' : 'Friends resumed'; }
+function blankGame() {
+  newState(state.center, false); pauseFriends(true); save(); render();
+  return 'Empty map, friends paused';
 }
 
-function resolveBattle(enemy, yourTaps) {
-  // Bot score: base skill per second, with some luck, plus a bonus for having more marks
-  const enemyTaps = Math.round(enemy.skill * BATTLE_SECONDS * rand(0.75, 1.25) + enemy.marks.length * 0.5);
-  const yourScore = yourTaps + state.players.you.marks.length * 0.5;
-  const you = state.players.you;
-  const win = yourScore >= enemyTaps;
-  const winner = win ? you : enemy, loser = win ? enemy : you;
-  const wh = hull(winner.marks);
-  const captured = loser.marks.filter(m => wh && pointInPoly(proj(m), wh));
-  loser.marks = loser.marks.filter(m => !captured.includes(m));
-  winner.wins++;
-  save(); render();
-  document.getElementById('modalBox').innerHTML = `
-    <h3>${win ? '🏆 Victory!' : '💀 Defeat'}</h3>
-    <div class="vs">
-      <div><div class="big">${yourTaps}</div><div class="muted">You (+${(you.marks.length * 0.5).toFixed(1)} mark bonus)</div></div>
-      <div><div class="big" style="color:${enemy.color}">${enemyTaps}</div><div class="muted">${enemy.name}</div></div>
-    </div>
-    <p class="hint">${win
-      ? `You wiped out ${captured.length} of ${enemy.name}'s marks inside your turf.`
-      : `${enemy.name} wiped out ${captured.length} of your marks inside their turf.`}</p>
-    <button style="margin-top:16px" onclick="closeModal()">Continue</button>`;
+function newState(center, seedFriends = true) {
+  state = { center, players: {} };
+  PLAYERS.forEach(d => state.players[d.id] = { marks: [], region: [], taken: 0 });
+  if (!seedFriends) return;
+  PLAYERS.filter(d => d.bot).forEach((d, i) => {
+    const a = (i / 3) * Math.PI * 2;
+    const cx = Math.cos(a) * FRIEND_SEED_RADIUS_FT, cy = Math.sin(a) * FRIEND_SEED_RADIUS_FT;
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < n; k++) {
+      const [lat, lng] = toLatLng([cx + rand(-FRIEND_SEED_SPREAD_FT, FRIEND_SEED_SPREAD_FT), cy + rand(-FRIEND_SEED_SPREAD_FT, FRIEND_SEED_SPREAD_FT)]);
+      state.players[d.id].marks.push(mark(lat, lng, Date.now() - rand(1, 72) * 3600e3));
+    }
+    claim(d.id);
+  });
+  state.players.jake.taken = state.players.maria.taken = state.players.tyler.taken = 0;
 }
-
-function closeModal() { document.getElementById('modal').classList.remove('show'); }
 
 // ---------- Render ----------
 function render() {
   layer.clearLayers();
-  const hulls = {};
-  Object.values(state.players).forEach(p => {
-    const h = hull(p.marks);
-    hulls[p.id] = h;
-    if (h) {
-      L.polygon(h.map(q => [q.ref.lat, q.ref.lng]), {
-        color: p.color, fillColor: p.color, fillOpacity: p.id === 'you' ? 0.35 : 0.2, weight: p.id === 'you' ? 3 : 2
-      }).bindTooltip(`${p.name}'s turf · ${areaAcres(h).toFixed(1)} acres`, { sticky: true }).addTo(layer);
+  for (const d of PLAYERS) {
+    const p = state.players[d.id], me = d.id === 'you';
+    if (!p.region.length) continue;
+    L.polygon(p.region.map(poly => poly.map(ring => ring.map(toLatLng))), {
+      color: d.color, weight: me ? 2 : 1.5, fillColor: d.color, fillOpacity: me ? 0.28 : 0.18
+    }).bindTooltip(`${d.name} · ${acres(p.region).toFixed(1)} acres`, { sticky: true }).addTo(layer);
+  }
+  for (const d of PLAYERS) {
+    const me = d.id === 'you';
+    for (const m of state.players[d.id].marks) {
+      const when = new Date(m.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      L.circleMarker([m.lat, m.lng], {
+        radius: me ? 6 : 4, color: '#fff', weight: 2, fillColor: d.color, fillOpacity: 1, bubblingMouseEvents: false
+      }).bindPopup(me
+        ? `<b>Your mark</b><br>${when}<br><button class="linkbtn" onclick="removeMark('${m.id}')">Remove mark</button>`
+        : `<b>${d.name}</b><br>${when}`).addTo(layer);
     }
-    p.marks.forEach(m => {
-      L.circleMarker([m.lat, m.lng], { radius: p.id === 'you' ? 7 : 5, color: '#111', weight: 1.5, fillColor: p.color, fillOpacity: 1 })
-        .bindPopup(`<b>${p.name}</b><br>${new Date(m.t).toLocaleString()}`).addTo(layer);
-    });
-  });
+  }
 
-  const you = state.players.you;
-  const n = you.marks.length;
-  document.getElementById('sMarks').textContent = n;
-  document.getElementById('sArea').textContent = areaAcres(hulls.you).toFixed(1);
-  document.getElementById('sWins').textContent = you.wins;
-  document.getElementById('unlockBar').style.width = Math.min(100, n / MARKS_TO_CLAIM * 100) + '%';
-  document.getElementById('unlockText').textContent = n >= MARKS_TO_CLAIM
-    ? 'Territory active. Keep marking to grow your turf.'
-    : `Mark ${MARKS_TO_CLAIM - n} more spot${MARKS_TO_CLAIM - n === 1 ? '' : 's'} to claim territory.`;
+  const you = state.players.you, n = you.marks.length;
+  document.getElementById('acres').textContent = acres(you.region).toFixed(1);
+  document.getElementById('sub').textContent = n < MARKS_TO_CLAIM
+    ? `Click the map to drop a mark. ${MARKS_TO_CLAIM - n} more to claim land.`
+    : `${n} marks · ${you.taken.toFixed(1)} acres taken from friends`;
 
-  // Battles
-  const bEl = document.getElementById('battles');
-  const contested = Object.values(state.players).filter(p => p.bot && polysOverlap(hulls.you, hulls[p.id]));
-  bEl.innerHTML = !hulls.you
-    ? '<p class="hint">Claim territory first.</p>'
-    : contested.length === 0
-      ? '<p class="hint">No overlapping borders. Expand toward a friend\'s turf to start a war.</p>'
-      : contested.map(p => `<div class="row"><span class="dot" style="background:${p.color}"></span><span class="grow">${p.name}</span><button class="small danger" onclick="startBattle('${p.id}')">Battle</button></div>`).join('');
-
-  // Leaderboard
-  const ranked = Object.values(state.players).map(p => ({ p, a: areaAcres(hulls[p.id]) })).sort((x, y) => y.a - x.a);
-  document.getElementById('leaderboard').innerHTML = ranked.map((r, i) =>
-    `<div class="row"><span class="muted">#${i + 1}</span><span class="dot" style="background:${r.p.color}"></span><span class="grow">${r.p.name}${r.p.id === 'you' ? ' ⭐' : ''}</span><span>${r.a.toFixed(1)} acres</span></div>`).join('');
-
-  // Your marks
-  document.getElementById('marks').innerHTML = n === 0
-    ? '<p class="hint">No marks yet.</p>'
-    : you.marks.slice().reverse().map(m =>
-      `<div class="row"><span class="grow">${new Date(m.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-       <button class="small secondary" onclick="map.setView([${m.lat},${m.lng}],17)">View</button>
-       <button class="small secondary" onclick="removeMark('${m.id}')">✕</button></div>`).join('');
+  const ranked = PLAYERS.map(d => ({ d, a: acres(state.players[d.id].region) })).sort((x, y) => y.a - x.a);
+  document.getElementById('board').innerHTML = ranked.map(r =>
+    `<div class="row${r.d.id === 'you' ? ' me' : ''}"><span class="dot" style="background:${r.d.color}"></span>
+     <span class="name">${r.d.name}</span><span class="val">${r.a.toFixed(1)} acres</span></div>`).join('');
 }
 
 let toastTimer;
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
 }
 
 // ---------- Wire up ----------
 map.on('click', e => state && addMark('you', e.latlng.lat, e.latlng.lng));
 
 document.getElementById('btnLocate').onclick = () => {
-  if (!navigator.geolocation) return toast('Geolocation not supported.');
+  if (!state) return;
+  if (!navigator.geolocation) return toast('Location is not available. Click the map instead.');
   navigator.geolocation.getCurrentPosition(
-    pos => { addMark('you', pos.coords.latitude, pos.coords.longitude); map.setView([pos.coords.latitude, pos.coords.longitude], 16); },
+    pos => { addMark('you', pos.coords.latitude, pos.coords.longitude); map.setView([pos.coords.latitude, pos.coords.longitude], 17); },
     () => toast('Could not get your location. Click the map instead.'));
 };
 
 document.getElementById('btnReset').onclick = () => {
   if (!confirm('Erase all marks and start over?')) return;
   localStorage.removeItem(STORE_KEY);
+  state = null; pauseFriends(false);
   init();
 };
 
 function init() {
-  const start = c => { state = newState(c); save(); map.setView(c, 14); render(); };
-  if (state) { map.setView(state.center, 14); render(); return; }
+  const start = c => { newState(c); save(); map.setView(c, START_ZOOM); render(); };
+  if (state) { map.setView(state.center, START_ZOOM); render(); return; }
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(pos => start([pos.coords.latitude, pos.coords.longitude]), () => start(DEFAULT_CENTER), { timeout: 5000 });
   } else start(DEFAULT_CENTER);
 }
 
 init();
-setInterval(() => { if (state) botTick(); }, BOT_TICK_MS);
+setInterval(friendTick, FRIEND_TICK_MS);
 </script>
 </body>
 </html>
