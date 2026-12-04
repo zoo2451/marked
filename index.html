@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marked: Claim Your Territory</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; display: flex; height: 100vh; background: #111827; color: #e5e7eb; }
+  #sidebar { width: 340px; min-width: 340px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  #map { flex: 1; }
+  h1 { font-size: 22px; color: #facc15; }
+  h1 span { font-size: 13px; color: #9ca3af; display: block; font-weight: normal; margin-top: 2px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; margin-bottom: 8px; }
+  .card { background: #1f2937; border-radius: 10px; padding: 12px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center; }
+  .stat b { display: block; font-size: 20px; color: #facc15; }
+  .stat small { color: #9ca3af; font-size: 11px; }
+  button { background: #facc15; color: #111827; border: none; border-radius: 8px; padding: 10px 12px; font-weight: 600; cursor: pointer; width: 100%; font-size: 14px; }
+  button:hover { filter: brightness(1.1); }
+  button.secondary { background: #374151; color: #e5e7eb; }
+  button.danger { background: #ef4444; color: white; }
+  button.small { width: auto; padding: 6px 10px; font-size: 12px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #374151; font-size: 14px; }
+  .row:last-child { border-bottom: none; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .grow { flex: 1; }
+  .muted { color: #9ca3af; font-size: 12px; }
+  .hint { font-size: 13px; color: #9ca3af; line-height: 1.4; }
+  .progress { height: 8px; background: #374151; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .progress div { height: 100%; background: #facc15; transition: width .3s; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2937; border: 1px solid #facc15; padding: 10px 16px; border-radius: 8px; z-index: 2000; opacity: 0; transition: opacity .3s; pointer-events: none; font-size: 14px; }
+  #toast.show { opacity: 1; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 3000; }
+  #modal.show { display: flex; }
+  .modal-box { background: #1f2937; border-radius: 14px; padding: 24px; width: 360px; text-align: center; }
+  .modal-box h3 { font-size: 20px; margin-bottom: 6px; }
+  #tapBtn { font-size: 26px; padding: 30px; margin: 16px 0; }
+  .big { font-size: 40px; font-weight: 700; color: #facc15; }
+  .vs { display: flex; justify-content: space-around; margin: 12px 0; }
+  .marklist { max-height: 180px; overflow-y: auto; }
+  @media (max-width: 760px) { body { flex-direction: column-reverse; } #sidebar { width: 100%; min-width: 0; height: 50vh; } }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <h1>💧 Marked <span>Mark your spots. Claim your turf. Defend it.</span></h1>
+
+  <div class="card">
+    <h2>You</h2>
+    <div class="stats">
+      <div class="stat"><b id="sMarks">0</b><small>marks</small></div>
+      <div class="stat"><b id="sArea">0</b><small>acres owned</small></div>
+      <div class="stat"><b id="sWins">0</b><small>battles won</small></div>
+    </div>
+    <div id="unlockBox">
+      <div class="progress"><div id="unlockBar" style="width:0%"></div></div>
+      <p class="hint" id="unlockText" style="margin-top:6px"></p>
+    </div>
+  </div>
+
+  <div class="card" style="display:flex; flex-direction:column; gap:8px">
+    <button id="btnLocate">📍 Mark at my location</button>
+    <p class="hint">Or click anywhere on the map to drop a mark there.</p>
+  </div>
+
+  <div class="card">
+    <h2>⚔️ Contested borders</h2>
+    <div id="battles"></div>
+  </div>
+
+  <div class="card">
+    <h2>🏆 Leaderboard</h2>
+    <div id="leaderboard"></div>
+  </div>
+
+  <div class="card">
+    <h2>Your marks</h2>
+    <div id="marks" class="marklist"></div>
+  </div>
+
+  <button class="secondary" id="btnReset">Reset game</button>
+</div>
+<div id="map"></div>
+<div id="toast"></div>
+
+<div id="modal">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+
+<script>
+// ---------- Config ----------
+const STORE_KEY = 'marked-game-v1';
+const DEFAULT_CENTER = [40.7128, -74.0060];
+const MARKS_TO_CLAIM = 3;
+const BOT_TICK_MS = 25000;
+const BATTLE_SECONDS = 5;
+
+const PLAYER_DEFS = [
+  { id: 'you',   name: 'You',   color: '#facc15', bot: false },
+  { id: 'jake',  name: 'Jake',  color: '#3b82f6', bot: true, skill: 7 },
+  { id: 'maria', name: 'Maria', color: '#ec4899', bot: true, skill: 6 },
+  { id: 'tyler', name: 'Tyler', color: '#22c55e', bot: true, skill: 5 },
+];
+
+// ---------- State ----------
+let state = load() || null;
+const map = L.map('map').setView(DEFAULT_CENTER, 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+function newState(center) {
+  const s = { center, players: {} };
+  PLAYER_DEFS.forEach(p => s.players[p.id] = { ...p, marks: [], wins: 0 });
+  // Seed simulated friends around the start point so borders collide
+  ['jake', 'maria', 'tyler'].forEach((id, i) => {
+    const angle = (i / 3) * Math.PI * 2;
+    const cLat = center[0] + Math.sin(angle) * 0.008;
+    const cLng = center[1] + Math.cos(angle) * 0.010;
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < n; k++) {
+      s.players[id].marks.push(mark(cLat + rand(-0.007, 0.007), cLng + rand(-0.009, 0.009), Date.now() - rand(1, 72) * 3600e3));
+    }
+  });
+  return s;
+}
+
+function mark(lat, lng, t = Date.now()) { return { id: Math.random().toString(36).slice(2, 9), lat, lng, t }; }
+function rand(a, b) { return a + Math.random() * (b - a); }
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function load() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; } }
+
+// ---------- Geometry ----------
+// Project lat/lng to local meters so area and hull math are accurate at city scale
+function proj(p) {
+  const lat0 = state.center[0] * Math.PI / 180;
+  return { x: p.lng * 111320 * Math.cos(lat0), y: p.lat * 110540, ref: p };
+}
+
+// Convex hull (Andrew's monotone chain): the "triangulated" territory
+function hull(marks) {
+  if (marks.length < MARKS_TO_CLAIM) return null;
+  const pts = marks.map(proj).sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower = [], upper = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  for (const p of pts.slice().reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  const h = lower.slice(0, -1).concat(upper.slice(0, -1));
+  return h.length >= 3 ? h : null;
+}
+
+function areaAcres(h) {
+  if (!h) return 0;
+  let a = 0;
+  for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length]; a += p.x * q.y - q.x * p.y; }
+  return Math.abs(a) / 2 / 4046.856; // m² → acres
+}
+
+function pointInPoly(pt, h) {
+  let inside = false;
+  for (let i = 0, j = h.length - 1; i < h.length; j = i++) {
+    const a = h[i], b = h[j];
+    if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function segIntersect(p1, p2, p3, p4) {
+  const d = (a, b, c) => (c.x - a.x) * (b.y - a.y) - (b.x - a.x) * (c.y - a.y);
+  const d1 = d(p3, p4, p1), d2 = d(p3, p4, p2), d3 = d(p1, p2, p3), d4 = d(p1, p2, p4);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+}
+
+function polysOverlap(a, b) {
+  if (!a || !b) return false;
+  if (a.some(p => pointInPoly(p, b)) || b.some(p => pointInPoly(p, a))) return true;
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++)
+    if (segIntersect(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true;
+  return false;
+}
+
+// ---------- Actions ----------
+function addMark(playerId, lat, lng) {
+  const p = state.players[playerId];
+  const before = p.marks.length;
+  p.marks.push(mark(lat, lng));
+  save(); render();
+  if (playerId === 'you') {
+    if (before + 1 === MARKS_TO_CLAIM) toast('🎉 Territory unlocked! Your turf is on the map.');
+    else if (before + 1 < MARKS_TO_CLAIM) toast(`Marked! ${MARKS_TO_CLAIM - before - 1} more to claim territory.`);
+    else toast('Marked! Territory updated.');
+  }
+}
+
+function removeMark(id) {
+  const p = state.players.you;
+  p.marks = p.marks.filter(m => m.id !== id);
+  save(); render();
+}
+
+function botTick() {
+  const bots = Object.values(state.players).filter(p => p.bot);
+  const bot = bots[Math.floor(Math.random() * bots.length)];
+  const you = hull(state.players.you.marks);
+  let lat, lng;
+  // Bots sometimes push toward your territory to provoke a fight
+  if (you && Math.random() < 0.4) {
+    const target = state.players.you.marks[Math.floor(Math.random() * state.players.you.marks.length)];
+    lat = target.lat + rand(-0.003, 0.003); lng = target.lng + rand(-0.003, 0.003);
+  } else if (bot.marks.length) {
+    const c = centroid(bot.marks);
+    lat = c.lat + rand(-0.008, 0.008); lng = c.lng + rand(-0.01, 0.01);
+  } else {
+    lat = state.center[0] + rand(-0.01, 0.01); lng = state.center[1] + rand(-0.01, 0.01);
+  }
+  bot.marks.push(mark(lat, lng));
+  save(); render();
+  toast(`${bot.name} just marked new ground 👀`);
+}
+
+function centroid(ms) {
+  return { lat: ms.reduce((s, m) => s + m.lat, 0) / ms.length, lng: ms.reduce((s, m) => s + m.lng, 0) / ms.length };
+}
+
+// ---------- Battle ----------
+function startBattle(enemyId) {
+  const enemy = state.players[enemyId];
+  const box = document.getElementById('modalBox');
+  box.innerHTML = `
+    <h3>⚔️ Border war vs <span style="color:${enemy.color}">${enemy.name}</span></h3>
+    <p class="hint">Tap as fast as you can for ${BATTLE_SECONDS} seconds. Winner takes the marks inside the other's turf.</p>
+    <button id="goBtn" style="margin-top:16px">Start</button>
+    <button class="secondary" style="margin-top:8px" onclick="closeModal()">Retreat</button>`;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('goBtn').onclick = () => runBattle(enemy);
+}
+
+function runBattle(enemy) {
+  let taps = 0, left = BATTLE_SECONDS * 10;
+  const box = document.getElementById('modalBox');
+  box.innerHTML = `
+    <h3>TAP!</h3>
+    <div class="big" id="timer">${BATTLE_SECONDS.toFixed(1)}</div>
+    <button id="tapBtn">💧 <span id="taps">0</span></button>`;
+  const tapBtn = document.getElementById('tapBtn');
+  tapBtn.onclick = () => { taps++; document.getElementById('taps').textContent = taps; };
+  const iv = setInterval(() => {
+    left--;
+    document.getElementById('timer').textContent = (left / 10).toFixed(1);
+    if (left <= 0) { clearInterval(iv); tapBtn.disabled = true; setTimeout(() => resolveBattle(enemy, taps), 400); }
+  }, 100);
+}
+
+function resolveBattle(enemy, yourTaps) {
+  // Bot score: base skill per second, with some luck, plus a bonus for having more marks
+  const enemyTaps = Math.round(enemy.skill * BATTLE_SECONDS * rand(0.75, 1.25) + enemy.marks.length * 0.5);
+  const yourScore = yourTaps + state.players.you.marks.length * 0.5;
+  const you = state.players.you;
+  const win = yourScore >= enemyTaps;
+  const winner = win ? you : enemy, loser = win ? enemy : you;
+  const wh = hull(winner.marks);
+  const captured = loser.marks.filter(m => wh && pointInPoly(proj(m), wh));
+  loser.marks = loser.marks.filter(m => !captured.includes(m));
+  winner.wins++;
+  save(); render();
+  document.getElementById('modalBox').innerHTML = `
+    <h3>${win ? '🏆 Victory!' : '💀 Defeat'}</h3>
+    <div class="vs">
+      <div><div class="big">${yourTaps}</div><div class="muted">You (+${(you.marks.length * 0.5).toFixed(1)} mark bonus)</div></div>
+      <div><div class="big" style="color:${enemy.color}">${enemyTaps}</div><div class="muted">${enemy.name}</div></div>
+    </div>
+    <p class="hint">${win
+      ? `You wiped out ${captured.length} of ${enemy.name}'s marks inside your turf.`
+      : `${enemy.name} wiped out ${captured.length} of your marks inside their turf.`}</p>
+    <button style="margin-top:16px" onclick="closeModal()">Continue</button>`;
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+// ---------- Render ----------
+function render() {
+  layer.clearLayers();
+  const hulls = {};
+  Object.values(state.players).forEach(p => {
+    const h = hull(p.marks);
+    hulls[p.id] = h;
+    if (h) {
+      L.polygon(h.map(q => [q.ref.lat, q.ref.lng]), {
+        color: p.color, fillColor: p.color, fillOpacity: p.id === 'you' ? 0.35 : 0.2, weight: p.id === 'you' ? 3 : 2
+      }).bindTooltip(`${p.name}'s turf · ${areaAcres(h).toFixed(1)} acres`, { sticky: true }).addTo(layer);
+    }
+    p.marks.forEach(m => {
+      L.circleMarker([m.lat, m.lng], { radius: p.id === 'you' ? 7 : 5, color: '#111', weight: 1.5, fillColor: p.color, fillOpacity: 1 })
+        .bindPopup(`<b>${p.name}</b><br>${new Date(m.t).toLocaleString()}`).addTo(layer);
+    });
+  });
+
+  const you = state.players.you;
+  const n = you.marks.length;
+  document.getElementById('sMarks').textContent = n;
+  document.getElementById('sArea').textContent = areaAcres(hulls.you).toFixed(1);
+  document.getElementById('sWins').textContent = you.wins;
+  document.getElementById('unlockBar').style.width = Math.min(100, n / MARKS_TO_CLAIM * 100) + '%';
+  document.getElementById('unlockText').textContent = n >= MARKS_TO_CLAIM
+    ? 'Territory active. Keep marking to grow your turf.'
+    : `Mark ${MARKS_TO_CLAIM - n} more spot${MARKS_TO_CLAIM - n === 1 ? '' : 's'} to claim territory.`;
+
+  // Battles
+  const bEl = document.getElementById('battles');
+  const contested = Object.values(state.players).filter(p => p.bot && polysOverlap(hulls.you, hulls[p.id]));
+  bEl.innerHTML = !hulls.you
+    ? '<p class="hint">Claim territory first.</p>'
+    : contested.length === 0
+      ? '<p class="hint">No overlapping borders. Expand toward a friend\'s turf to start a war.</p>'
+      : contested.map(p => `<div class="row"><span class="dot" style="background:${p.color}"></span><span class="grow">${p.name}</span><button class="small danger" onclick="startBattle('${p.id}')">Battle</button></div>`).join('');
+
+  // Leaderboard
+  const ranked = Object.values(state.players).map(p => ({ p, a: areaAcres(hulls[p.id]) })).sort((x, y) => y.a - x.a);
+  document.getElementById('leaderboard').innerHTML = ranked.map((r, i) =>
+    `<div class="row"><span class="muted">#${i + 1}</span><span class="dot" style="background:${r.p.color}"></span><span class="grow">${r.p.name}${r.p.id === 'you' ? ' ⭐' : ''}</span><span>${r.a.toFixed(1)} acres</span></div>`).join('');
+
+  // Your marks
+  document.getElementById('marks').innerHTML = n === 0
+    ? '<p class="hint">No marks yet.</p>'
+    : you.marks.slice().reverse().map(m =>
+      `<div class="row"><span class="grow">${new Date(m.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+       <button class="small secondary" onclick="map.setView([${m.lat},${m.lng}],17)">View</button>
+       <button class="small secondary" onclick="removeMark('${m.id}')">✕</button></div>`).join('');
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ---------- Wire up ----------
+map.on('click', e => state && addMark('you', e.latlng.lat, e.latlng.lng));
+
+document.getElementById('btnLocate').onclick = () => {
+  if (!navigator.geolocation) return toast('Geolocation not supported.');
+  navigator.geolocation.getCurrentPosition(
+    pos => { addMark('you', pos.coords.latitude, pos.coords.longitude); map.setView([pos.coords.latitude, pos.coords.longitude], 16); },
+    () => toast('Could not get your location. Click the map instead.'));
+};
+
+document.getElementById('btnReset').onclick = () => {
+  if (!confirm('Erase all marks and start over?')) return;
+  localStorage.removeItem(STORE_KEY);
+  init();
+};
+
+function init() {
+  const start = c => { state = newState(c); save(); map.setView(c, 14); render(); };
+  if (state) { map.setView(state.center, 14); render(); return; }
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => start([pos.coords.latitude, pos.coords.longitude]), () => start(DEFAULT_CENTER), { timeout: 5000 });
+  } else start(DEFAULT_CENTER);
+}
+
+init();
+setInterval(() => { if (state) botTick(); }, BOT_TICK_MS);
+</script>
+</body>
+</html>
