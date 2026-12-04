@@ -48,3 +48,13 @@
 
 **Summary of response:** Restored the new marked/spec.md (capture rule, new screens, validation cases C1–C6) and corrected C2: the last capture message reads 8.6 acres, the running total is 11.5. All 26 validation checks passed. Committed and pushed: Charlie's log entry under his name, and the app, spec and this log under Caleb's.
 **Files changed:** marked/spec.md, marked/index.html, prompt-logs/cjchand11.md
+
+## 2026-12-03 23:36
+**Prompt:**
+> This is caleb. I agree with the specs. Some things I noticed however were
+> You aren't allowed to name your own territory, that should be allowed, especially on boot up.
+> Glitches, the dots when you zoom out dont match up, clickign on the pop up also clicks on the map and is super clunky, forcing you to choose a new location before finishing the last. this also needs to work on the phone as that will be the main use of it, no one is peeing with their computer. 
+> We should add location tracking. It follows your location and you simply push a button that says 'mark your territory". Then it creates a pop up that allows you to move  the point if necessary, as well as the other things we previously specificed. There should also be a "feed" page, that just has a place to see everything going on with your friends.
+
+**Summary of response:** Recorded Caleb's agreement in spec.md, then asked three questions (answers: no drag limit, pin at map center when location is off, go live once checks pass). Specced and built location tracking, the "Mark your territory" draggable-pin flow (map taps never create marks), a welcome screen that asks for the territory name, a rename button, the Feed, bottom sheets instead of map popups, and a phone-first layout. Fixed the marker drift (a CSS rule had moved Leaflet's icons). All 83 automated checks pass and the browser checks pass at phone size. Merged into main and pushed live.
+**Files changed:** marked/index.html, marked/spec.md, prompt-logs/cjchand11.md

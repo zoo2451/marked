@@ -2,99 +2,129 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <title>Animal Kingdom</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #111827; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #111827; -webkit-tap-highlight-color: transparent; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  #map { position: fixed; inset: 0; cursor: crosshair; background: #f5f5f3; }
+  #map { position: fixed; inset: 0; background: #f5f5f3; }
   .map-tiles { filter: grayscale(1) brightness(1.08) contrast(.9); }
   .muted { color: #6b7280; }
 
-  /* Floating card */
-  #panel { position: fixed; top: 16px; left: 16px; z-index: 1000; width: 280px; padding: 18px; max-height: calc(100vh - 32px); overflow-y: auto;
-           background: rgba(255,255,255,.95); backdrop-filter: blur(8px); border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+  /* Card */
+  #panel { position: fixed; top: 16px; left: 16px; z-index: 1000; width: 290px; padding: 18px; max-height: calc(100vh - 32px); overflow-y: auto;
+           background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.14); }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .brand { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #6b7280; }
-  select.board { max-width: 130px; padding: 4px 6px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; font-size: 12px; }
-  #tname { width: 100%; margin-top: 12px; padding: 2px 0; border: 0; border-bottom: 1px dashed transparent; background: none; font-size: 15px; font-weight: 600; }
-  #tname:hover, #tname:focus { border-bottom-color: #d1d5db; outline: none; }
-  .acres { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  select.board { max-width: 140px; min-height: 32px; padding: 4px 8px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; font-size: 13px; }
+  .tn { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 16px; font-weight: 600; }
+  .tn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon { min-width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: none; color: #6b7280; font-size: 16px; cursor: pointer; }
+  .icon:hover { background: #f3f4f6; color: #111827; }
+  .acres { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .acres small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: #6b7280; margin-left: 4px; }
   .sub { font-size: 13px; color: #6b7280; margin-top: 6px; line-height: 1.4; }
-  .btn { padding: 8px 12px; border: 0; border-radius: 10px; background: #111827; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .loc { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .loc::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9ca3af; vertical-align: 0; }
+  .loc.on::before { background: #2563eb; }
+  .btn { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 12px; background: #111827; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
   .btn:hover { background: #374151; }
-  .btn.wide { width: 100%; margin-top: 14px; padding: 11px; font-size: 14px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.wide { width: 100%; margin-top: 14px; min-height: 52px; font-size: 16px; }
   .btn.ghost { background: #f3f4f6; color: #111827; }
-  .board-list { margin-top: 16px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+  .nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .nav button { min-height: 44px; border: 0; border-radius: 12px; background: #f3f4f6; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .nav button:hover { background: #e5e7eb; }
+  .board-list { margin-top: 14px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
   .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row .val { color: #6b7280; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .row.me .name { font-weight: 600; }
   .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-  .links { display: flex; gap: 14px; margin-top: 12px; font-size: 12px; }
-  .lnk { padding: 0; background: none; border: 0; color: #4b5563; cursor: pointer; font-size: inherit; }
+  .lnk { min-height: 32px; padding: 0; background: none; border: 0; color: #4b5563; cursor: pointer; font-size: 13px; }
   .lnk:hover { color: #111827; text-decoration: underline; }
   .lnk.red { color: #ef4444; }
+  #lnkReset { display: block; margin-top: 8px; font-size: 12px; color: #9ca3af; }
 
-  /* Map markers */
-  .mk { position: relative; }
-  .mk-dot { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
-  .mk-b { position: absolute; top: -9px; right: -11px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #111827; color: #fff;
-          font-size: 9px; line-height: 14px; text-align: center; font-weight: 700; }
-  .mk-b.cam { top: auto; bottom: -9px; background: #fff; color: #111; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
-  .lm { font-size: 18px; line-height: 18px; text-align: center; color: #9ca3af; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+  #btnLocate { position: fixed; right: 16px; bottom: 100px; z-index: 1000; width: 48px; height: 48px; border: 0; border-radius: 50%;
+               background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 22px; color: #2563eb; cursor: pointer; }
+  #btnLocate.follow { background: #2563eb; color: #fff; }
+
+  /* Map markers: Leaflet positions .leaflet-marker-icon absolutely; children are placed inside it */
+  .mk-dot { position: absolute; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .mk-b { position: absolute; top: -2px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #111827; color: #fff;
+          font-size: 9px; line-height: 15px; text-align: center; font-weight: 700; }
+  .mk-b.cam { top: auto; bottom: -2px; background: #fff; color: #111; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .lm { font-size: 20px; line-height: 24px; text-align: center; color: #9ca3af; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
   .lm.on { color: #4f46e5; }
+  .pin-head { position: absolute; left: 3px; top: 0; width: 24px; height: 24px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+              background: #111827; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .pin-head::after { content: ""; position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 
-  /* Mark popup */
-  .leaflet-popup-content { margin: 12px 14px; font: 13px/1.45 system-ui, sans-serif; }
-  .pop .pt { font-size: 15px; font-weight: 700; }
-  .pop .desc { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .pop .photo img { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; margin-top: 8px; cursor: zoom-in; }
-  .pop .ch { margin-top: 10px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; }
-  .pop .comments { max-height: 150px; overflow-y: auto; }
-  .pop .cm { padding: 5px 0; border-bottom: 1px solid #f3f4f6; overflow-wrap: anywhere; }
-  .pop .cm .x { float: right; padding: 0 2px; background: none; border: 0; color: #9ca3af; cursor: pointer; }
-  .pop .cm .x:hover { color: #ef4444; }
-  .pop .line { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
-  .pop .line.end { justify-content: flex-end; gap: 14px; }
-  .pop input[type=text], .pop textarea, .sheet input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; }
-  .pop textarea { resize: vertical; min-height: 60px; }
-  .pop label { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: #374151; }
-  .pop .count { float: right; font-weight: 400; color: #9ca3af; }
-  .pop .msg { margin-top: 6px; color: #ef4444; font-size: 12px; }
-
-  /* Sheets (Stats, Parties) */
-  #sheet { position: fixed; top: 16px; right: 16px; bottom: 16px; z-index: 1500; width: 360px; padding: 20px; overflow-y: auto; display: none;
-           background: #fff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.16); }
+  /* Sheets */
+  #sheet { position: fixed; top: 16px; right: 16px; bottom: 16px; z-index: 1500; width: 380px; padding: 20px; overflow-y: auto; display: none;
+           background: #fff; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
   #sheet.show { display: block; }
+  #sheet.welcome { top: 50%; bottom: auto; right: 50%; transform: translate(50%, -50%); }
+  #scrim { position: fixed; inset: 0; z-index: 1400; display: none; background: rgba(17,24,39,.35); }
+  #scrim.show { display: block; }
   .sheet h2 { font-size: 20px; }
   .sheet h3 { margin: 18px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #6b7280; }
-  .sheet .close { padding: 2px 8px; background: none; border: 0; font-size: 20px; color: #6b7280; cursor: pointer; }
-  .sheet .kv { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
-  .sheet .kv b { font-variant-numeric: tabular-nums; }
-  .sheet .item { padding: 6px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
-  .sheet .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 8px 0; font-size: 14px; }
+  .sheet .close { min-width: 40px; min-height: 40px; background: none; border: 0; font-size: 22px; color: #6b7280; cursor: pointer; }
+  .sheet .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
+  .sheet .kv b { font-variant-numeric: tabular-nums; text-align: right; }
+  .sheet .item { padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; overflow-wrap: anywhere; }
+  .sheet .item.tap { cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
+  .sheet .item.tap:hover { background: #f9fafb; }
+  .sheet .item .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+  .sheet .item .dot { margin-top: 6px; }
+  .sheet .when { display: block; font-size: 12px; color: #9ca3af; }
+  .sheet .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 10px 0; font-size: 15px; }
+  .sheet .checks label { min-height: 36px; display: flex; align-items: center; gap: 8px; }
   .sheet .msg { margin-top: 6px; color: #ef4444; font-size: 13px; }
+  .sheet .hint { margin-top: 4px; font-size: 13px; color: #6b7280; }
+  .sheet input[type=text], .sheet textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 16px; }
+  .sheet textarea { resize: vertical; min-height: 80px; }
+  .sheet input[type=file] { width: 100%; margin-top: 4px; font-size: 14px; }
+  .sheet label.f { display: block; margin-top: 12px; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #374151; }
+  .sheet .count { float: right; font-weight: 400; color: #9ca3af; }
+  .sheet .line { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .sheet .line.end { justify-content: flex-end; }
+  .sheet .line input { flex: 1; }
+  .sheet .pt { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .sheet .desc { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sheet .photo img { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin-top: 10px; cursor: zoom-in; }
+  .sheet .cm { padding: 8px 0; border-bottom: 1px solid #f3f4f6; overflow-wrap: anywhere; font-size: 14px; }
+  .sheet .cm .x { float: right; min-width: 32px; min-height: 28px; background: none; border: 0; color: #9ca3af; cursor: pointer; }
+  .sheet .cm .x:hover { color: #ef4444; }
 
-  #lightbox { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.85); cursor: zoom-out; }
+  #lightbox { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.9); cursor: zoom-out; }
   #lightbox.show { display: flex; }
-  #lightbox img { max-width: 95vw; max-height: 95vh; border-radius: 6px; }
+  #lightbox img { max-width: 100vw; max-height: 100vh; }
 
-  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2000; max-width: 90vw;
-           padding: 10px 16px; border-radius: 999px; background: #111827; color: #fff; font-size: 14px;
+  #toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2000; max-width: min(90vw, 460px); text-align: center;
+           padding: 10px 16px; border-radius: 16px; background: #111827; color: #fff; font-size: 14px;
            opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.show { opacity: 1; }
 
-  @media (max-width: 600px) {
-    #panel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 45vh; }
-    #sheet { inset: 0; width: auto; border-radius: 0; }
-    #toast { bottom: auto; top: 16px; }
+  /* Phones: card docked at the bottom, sheets slide up from the bottom */
+  @media (max-width: 640px) {
+    .leaflet-control-zoom { display: none; }
+    #panel { top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; padding: 14px 14px 10px; max-height: 60vh; border-radius: 20px; }
+    .acres { font-size: 32px; }
+    .tn { margin-top: 6px; }
+    #panel .board-list { display: none; }
+    #btnLocate { top: 72px; bottom: auto; right: 12px; }
+    #sheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 85vh; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+             border-radius: 20px 20px 0 0; }
+    #sheet.half { max-height: 52vh; }
+    #sheet.welcome { top: auto; bottom: 0; right: 0; transform: none; }
   }
 </style>
 </head>
@@ -106,26 +136,31 @@
     <div class="brand">Animal Kingdom</div>
     <select class="board" id="boardSel" aria-label="Board"></select>
   </div>
-  <input id="tname" type="text" maxlength="30" placeholder="Name your territory" aria-label="Territory name">
+  <div class="tn"><span id="tnText"></span><button class="icon" id="tnEdit" title="Rename your territory" aria-label="Rename your territory">✎</button></div>
   <div class="acres"><span id="acres">0.0</span><small>acres</small></div>
   <div class="sub" id="sub"></div>
-  <button class="btn wide" id="btnLocate">Mark my location</button>
-  <div class="board-list" id="leaders"></div>
-  <div class="links">
-    <button class="lnk" id="lnkStats">Stats</button>
-    <button class="lnk" id="lnkParties">Parties</button>
-    <button class="lnk red" id="lnkReset">Reset</button>
+  <div class="loc" id="locStatus"></div>
+  <button class="btn wide" id="btnMark">Mark your territory</button>
+  <div class="nav">
+    <button id="navFeed">Feed</button>
+    <button id="navStats">Stats</button>
+    <button id="navParties">Parties</button>
   </div>
+  <div class="board-list" id="leaders"></div>
+  <button class="lnk" id="lnkReset">Reset game</button>
 </div>
+<button id="btnLocate" title="Center on my location" aria-label="Center on my location">◎</button>
+<div id="scrim"></div>
 <div id="sheet" class="sheet"></div>
 <div id="lightbox"><img alt="Mark photo"></div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <script>
 // ---------- Constants (see spec.md, Calculations) ----------
 const FT_PER_DEG_LAT = 362664;          // ft per degree of latitude
 const FT_PER_DEG_LNG_EQUATOR = 365223;  // ft per degree of longitude at the equator (× cos(start latitude) elsewhere)
 const FT2_PER_ACRE = 43560;             // ft² per acre
+const FT_PER_M = 3.28084;               // ft per meter (the browser reports location accuracy in meters)
 const MIN_TERRITORY_FT2 = 1;            // ft²: hulls smaller than this (marks in a line) are not territory
 const MARKS_TO_CLAIM = 3;               // marks a player needs before they have territory
 const FRIEND_TICK_MS = 25000;           // ms between simulated-player marks
@@ -135,7 +170,8 @@ const FRIEND_NEAR_SELF_FT = 2500;       // ft: max east/north offset of other si
 const FRIEND_SEED_RADIUS_FT = 2600;     // ft: distance of each simulated player's starting area from the start point
 const FRIEND_SEED_SPREAD_FT = 2000;     // ft: max east/north offset of each starting mark from that area's center
 const COMMENT_CHANCE = 0.3;             // probability (0–1) per tick that a simulated player comments on one of your marks
-const MIN_ANNOUNCE_ACRES = 0.05;        // acres: smaller captures are not announced or listed in history
+const MIN_ANNOUNCE_ACRES = 0.05;        // acres: smaller captures are not announced or listed
+const FEED_MAX = 100;                   // items shown in the Feed
 const LANDMARK_COUNT = 8;               // landmarks per game
 const LANDMARK_RADIUS_FT = 5280;        // ft: landmarks are placed within this distance of the start (1 mile)
 const TERRITORY_NAME_MAX = 30;          // characters
@@ -147,7 +183,9 @@ const PHOTO_MAX_BYTES = 10 * 1024 * 1024; // bytes (10 MB) accepted before resiz
 const PHOTO_MAX_PX = 1024;              // px: longest side of a saved photo
 const PHOTO_QUALITY = 0.8;              // JPEG quality, 0–1
 const DEFAULT_CENTER = [40.2338, -111.6585]; // degrees lat, lng: BYU campus, used if location is unavailable
-const START_ZOOM = 15;                  // Leaflet zoom level
+const START_ZOOM = 15;                  // Leaflet zoom level for the whole game area
+const MARK_ZOOM = 18;                   // Leaflet zoom level when placing a pin
+const FOLLOW_ZOOM = 17;                 // Leaflet zoom level when following your location
 const STORE_KEY = 'animal-kingdom-v1';  // localStorage key for game state
 const PHOTO_DB = 'animal-kingdom-photos'; // IndexedDB database for photos
 
@@ -182,8 +220,14 @@ const COMMENT_LINES = ['Bold choice of spot.', 'Respect.', 'I was literally just
 let state = load();
 let boards = {};            // board id -> replay result (cached until marks or parties change)
 let friendsPaused = false;
-let pendingEditId = null;   // mark whose popup should open in edit mode
-let sheetMode = null;       // 'stats' | 'parties' | null
+let sheet = { mode: null, arg: null };  // which sheet is open
+let draft = null;           // { marker } while placing a new mark
+
+// Location tracking
+let here = null;            // { lat, lng, accM } latest fix
+let locState = 'off';       // 'off' | 'waiting' | 'on' | 'denied'
+let follow = true;          // map follows your location until you drag it
+let watchId = null;
 
 const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, START_ZOOM);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -196,6 +240,8 @@ const areaLayer = L.layerGroup().addTo(map);
 const landmarkLayer = L.layerGroup().addTo(map);
 const markerLayer = L.layerGroup().addTo(map);
 const markers = new Map();  // mark id -> { marker, sig }
+const accCircle = L.circle(DEFAULT_CENTER, { radius: 1, color: '#2563eb', weight: 1, opacity: .4, fillOpacity: .08, interactive: false });
+const youDot = L.circleMarker(DEFAULT_CENTER, { radius: 7, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1, interactive: false });
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -206,6 +252,7 @@ const fmtTime = t => new Date(t).toLocaleString([], { month: 'short', day: 'nume
 const fmtAcres = a => `${a.toFixed(1)} acres`;
 const markById = id => state.marks.find(m => m.id === id);
 const territoryName = id => id === 'you' ? (state.territoryName || DEF.you.territory) : DEF[id].territory;
+const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
 
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
 function load() {
@@ -303,7 +350,8 @@ function membersOf(boardId) {
 }
 
 function newBoard(boardId) {
-  const b = { id: boardId, members: membersOf(boardId), marksBy: {}, regions: {}, boxes: {}, history: [], largest: 0, won: 0, lost: 0 };
+  const b = { id: boardId, members: membersOf(boardId), marksBy: {}, regions: {}, boxes: {},
+              captures: [], history: [], largest: 0, won: 0, lost: 0 };
   for (const p of b.members) { b.marksBy[p] = []; b.regions[p] = []; }
   return b;
 }
@@ -328,7 +376,10 @@ function stepBoard(b, m) {
   for (const l of losses) {
     if (p === 'you') b.won += l.acres;
     if (l.id === 'you') b.lost += l.acres;
-    if ((p === 'you' || l.id === 'you') && l.acres >= MIN_ANNOUNCE_ACRES) b.history.push({ t: m.t, from: l.id, to: p, acres: l.acres });
+    if (l.acres < MIN_ANNOUNCE_ACRES) continue;
+    const e = { t: m.t, from: l.id, to: p, acres: l.acres, markId: m.id };
+    b.captures.push(e);
+    if (p === 'you' || l.id === 'you') b.history.push(e);
   }
   if (p === 'you') b.largest = Math.max(b.largest, acres(b.regions.you));
   return losses;
@@ -359,7 +410,8 @@ function heldNow(lm) { return inMulti(toFeet(lm.lat, lm.lng), boards.global.regi
 
 // ---------- Actions ----------
 function addMark(player, lat, lng, extra = {}) {
-  const m = { id: uid(), player, lat, lng, t: extra.t || Date.now(), name: extra.name || '', desc: '', hasPhoto: false, comments: [] };
+  const m = { id: extra.id || uid(), player, lat, lng, t: extra.t || Date.now(), name: extra.name || '', desc: extra.desc || '',
+              hasPhoto: false, comments: [] };
   state.marks.push(m);
   let losses = null;
   for (const id of Object.keys(boards)) { const l = stepBoard(boards[id], m); if (id === board().id) losses = l; }
@@ -369,8 +421,8 @@ function addMark(player, lat, lng, extra = {}) {
   return m;
 }
 
-// Console helper for validation: place a mark by feet east and north of the start point
-function addMarkFeet(player, eastFt, northFt) { const [lat, lng] = toLatLng([eastFt, northFt]); addMark(player, lat, lng); }
+// Console helpers for validation
+function addMarkFeet(player, eastFt, northFt) { const [lat, lng] = toLatLng([eastFt, northFt]); return addMark(player, lat, lng); }
 function addLandmarkFeet(name, eastFt, northFt) {
   const [lat, lng] = toLatLng([eastFt, northFt]);
   state.landmarks.push({ id: uid(), name, lat, lng });
@@ -383,13 +435,8 @@ function removeMark(markId) {
   if (m.hasPhoto) photoDel(m.id).catch(() => {});
   state.marks = state.marks.filter(x => x.id !== markId);
   rebuildAll();   // replay as if the mark had never been made
-  map.closePopup();
+  if (sheet.mode === 'mark' && sheet.arg === markId) closeSheet();
   save(); render();
-}
-function removeMarkUI(markId) {
-  const m = markById(markId);
-  if (m && (m.hasPhoto || m.comments.length) && !confirm('Remove this mark? Its photo and comments will be deleted too.')) return;
-  removeMark(markId);
 }
 
 function addComment(m, player, text) {
@@ -397,12 +444,13 @@ function addComment(m, player, text) {
   if (!text) return null;
   const c = { id: uid(), player, text, t: Date.now() };
   m.comments.push(c);
-  save(); syncMarkers(); refreshOpenPopup(m.id);
+  save(); syncMarkers(); refreshComments(m.id);
+  if (sheet.mode === 'feed') renderSheet();
   return c;
 }
 function deleteComment(m, commentId) {
   m.comments = m.comments.filter(c => !(c.id === commentId && c.player === 'you'));
-  save(); syncMarkers(); refreshOpenPopup(m.id);
+  save(); syncMarkers(); refreshComments(m.id);
 }
 
 function simulateComment() {
@@ -467,8 +515,34 @@ function deleteParty(id) {
 }
 function setBoard(id) {
   state.board = boards[id] ? id : 'global';
-  map.closePopup();
   save(); render();
+  if (sheet.mode === 'mark' && !board().members.has((markById(sheet.arg) || {}).player)) closeSheet();
+}
+
+// ---------- Feed ----------
+// Newest first. Ties (same time) keep the order things happened: later marks first, a capture just above the mark that caused it.
+function feedItems() {
+  const b = board(), items = [];
+  state.marks.forEach((m, i) => {
+    if (!b.members.has(m.player)) return;
+    items.push({ t: m.t, seq: i, o: 0, kind: 'mark', m });
+    for (const c of m.comments) if (b.members.has(c.player)) items.push({ t: c.t, seq: i, o: 2, kind: 'comment', m, c });
+  });
+  const index = new Map(state.marks.map((m, i) => [m.id, i]));
+  for (const e of b.captures) items.push({ t: e.t, seq: index.get(e.markId) ?? -1, o: 1, kind: 'capture', e, m: markById(e.markId) });
+  if (b.id === 'global') for (const lm of state.landmarks) if (state.unlocked[lm.id]) items.push({ t: state.unlocked[lm.id], seq: Infinity, o: 3, kind: 'landmark', lm });
+  items.sort((x, y) => y.t - x.t || y.seq - x.seq || y.o - x.o);
+  return items.slice(0, FEED_MAX);
+}
+function feedText(it) {
+  const who = id => DEF[id].name;
+  const spot = m => m.name || 'an unnamed spot';
+  switch (it.kind) {
+    case 'mark': return it.m.player === 'you' ? `You marked ${spot(it.m)}` : `${who(it.m.player)} marked ${spot(it.m)}`;
+    case 'comment': return `${who(it.c.player)} commented on ${it.m.player === 'you' ? 'your' : who(it.m.player) + "'s"} mark ${spot(it.m)}: "${it.c.text}"`;
+    case 'capture': return `${who(it.e.to)} took ${it.e.acres.toFixed(1)} acres from ${it.e.from === 'you' ? 'you' : who(it.e.from)}`;
+    case 'landmark': return `You unlocked ${it.lm.name}`;
+  }
 }
 
 // ---------- New game / test helpers ----------
@@ -496,11 +570,20 @@ function newState(center, seed = true) {
   rebuildAll();
 }
 
+function startGame(name, center) {
+  newState(center);
+  state.territoryName = (name || '').trim().slice(0, TERRITORY_NAME_MAX);
+  save(); closeSheet(true);
+  map.setView(center, START_ZOOM);
+  render(); startTracking();
+}
+
 function pauseFriends(on = true) { friendsPaused = on; return on ? 'Simulated players paused' : 'Simulated players resumed'; }
 function blankGame() {
   photoClear().catch(() => {});
-  newState(state.center, false); pauseFriends(true);
-  map.closePopup(); closeSheet(); save(); render();
+  cancelDraft();
+  newState(state ? state.center : DEFAULT_CENTER, false); pauseFriends(true);
+  closeSheet(true); save(); render();
   return 'Empty map, simulated players paused';
 }
 // Console helper: acres for a player on a board ('global' or a party name)
@@ -548,187 +631,270 @@ async function preparePhoto(file) {
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Could not save the photo.')), 'image/jpeg', PHOTO_QUALITY));
 }
 
-function showPhoto(markId, box) {
-  photoGet(markId).then(blob => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    box.replaceChildren(h('img', { src: url, alt: 'Mark photo', onclick: () => openLightbox(url) }));
-  }).catch(() => {});
+function loadPhoto(markId, onUrl) {
+  photoGet(markId).then(blob => { if (blob) onUrl(URL.createObjectURL(blob)); }).catch(() => {});
 }
 function openLightbox(url) { const lb = $('lightbox'); lb.querySelector('img').src = url; lb.classList.add('show'); }
 $('lightbox').onclick = () => $('lightbox').classList.remove('show');
 
-// ---------- Mark popup ----------
-let openPopup = null; // { markId, root }
-
-function buildPopup(markId) {
-  const m = markById(markId);
-  if (!m) return h('div', {}, 'This mark was removed.');
-  const mine = m.player === 'you';
-  let editing = mine && pendingEditId === m.id;
-  pendingEditId = null;
-  const root = h('div', { class: 'pop' });
-
-  function draw() { root.replaceChildren(...(editing ? editView() : readView())); }
-
-  function readView() {
-    const photoBox = h('div', { class: 'photo' });
-    if (m.hasPhoto) showPhoto(m.id, photoBox);
-    const head = h('div', { class: 'ch' });
-    const list = h('div', { class: 'comments' });
-    root._refreshComments = () => {
-      head.textContent = `Comments (${m.comments.length})`;
-      list.replaceChildren(...(m.comments.length ? m.comments.map(c => h('div', { class: 'cm' },
-        c.player === 'you' ? h('button', { class: 'x', title: 'Delete comment', onclick: () => deleteComment(m, c.id) }, '✕') : null,
-        h('b', {}, DEF[c.player].name), ' ', h('span', { class: 'muted' }, fmtTime(c.t)),
-        h('div', {}, c.text))) : [h('div', { class: 'muted' }, 'No comments yet.')]));
-    };
-    root._refreshComments();
-    const input = h('input', { type: 'text', maxLength: COMMENT_MAX, placeholder: 'Add a comment' });
-    const post = () => { if (addComment(m, 'you', input.value)) input.value = ''; };
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') post(); });
-    return [
-      h('div', { class: 'pt' }, m.name || 'Unnamed spot'),
-      h('div', { class: 'muted' }, `${DEF[m.player].name} · ${fmtTime(m.t)}`),
-      m.desc ? h('p', { class: 'desc' }, m.desc) : null,
-      photoBox, head, list,
-      h('div', { class: 'line' }, input, h('button', { class: 'btn', onclick: post }, 'Post')),
-      mine ? h('div', { class: 'line end' },
-        h('button', { class: 'lnk', onclick: () => { editing = true; draw(); } }, 'Edit'),
-        h('button', { class: 'lnk red', onclick: () => removeMarkUI(m.id) }, 'Remove mark')) : null,
-    ];
-  }
-
-  function editView() {
-    root._refreshComments = null;
-    const name = h('input', { type: 'text', maxLength: MARK_NAME_MAX, value: m.name, placeholder: 'Unnamed spot' });
-    const count = h('span', { class: 'count' }, `${m.desc.length}/${DESC_MAX}`);
-    const desc = h('textarea', { maxLength: DESC_MAX, value: m.desc, placeholder: 'What happened here?' });
-    desc.addEventListener('input', () => { count.textContent = `${desc.value.length}/${DESC_MAX}`; });
-    const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif' });
-    const msg = h('div', { class: 'msg' });
-    const saveBtn = h('button', { class: 'btn' }, 'Save');
-    saveBtn.onclick = async () => {
-      saveBtn.disabled = true; msg.textContent = '';
-      if (file.files[0]) {
-        try { await photoPut(m.id, await preparePhoto(file.files[0])); m.hasPhoto = true; }
-        catch (e) { msg.textContent = e.message || 'Could not save the photo.'; saveBtn.disabled = false; return; }
-      }
-      m.name = name.value.trim().slice(0, MARK_NAME_MAX);
-      m.desc = desc.value.trim().slice(0, DESC_MAX);
-      save(); syncMarkers();
-      editing = false; draw();
-    };
-    return [
-      h('div', { class: 'pt' }, 'Your mark'),
-      h('label', {}, 'Name'), name,
-      h('label', {}, 'Description', count), desc,
-      h('label', {}, m.hasPhoto ? 'Replace photo' : 'Add photo'), file, msg,
-      h('div', { class: 'line end' }, h('button', { class: 'lnk', onclick: () => { editing = false; draw(); } }, 'Cancel'), saveBtn),
-    ];
-  }
-
-  draw();
-  openPopup = { markId: m.id, root };
-  return root;
+// ---------- Location tracking ----------
+function startTracking() {
+  if (watchId !== null) return;
+  if (!navigator.geolocation) { locState = 'off'; renderLoc(); return; }
+  locState = 'waiting'; renderLoc();
+  watchId = navigator.geolocation.watchPosition(onFix, onFixError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
-function refreshOpenPopup(markId) { if (openPopup && openPopup.markId === markId && openPopup.root._refreshComments) openPopup.root._refreshComments(); }
-map.on('popupclose', () => { openPopup = null; });
-
-function openMarkPopup(markId, edit) {
-  const o = markers.get(markId);
-  if (!o) return;
-  if (edit) pendingEditId = markId;
-  o.marker.openPopup();
+function onFix(pos) {
+  const first = !here;
+  here = { lat: pos.coords.latitude, lng: pos.coords.longitude, accM: pos.coords.accuracy };
+  locState = 'on';
+  const ll = [here.lat, here.lng];
+  youDot.setLatLng(ll); accCircle.setLatLng(ll).setRadius(here.accM);
+  if (!map.hasLayer(youDot)) { accCircle.addTo(map); youDot.addTo(map); }
+  if (follow && !draft) map.setView(ll, first ? Math.max(map.getZoom(), FOLLOW_ZOOM) : map.getZoom());
+  renderLoc();
 }
-
-// ---------- Render ----------
-function iconFor(m) {
-  const d = DEF[m.player], me = m.player === 'you', n = m.comments.length, s = me ? 14 : 10;
-  return {
-    sig: `${m.hasPhoto}|${n}`,
-    icon: L.divIcon({ className: 'mk', iconSize: [s, s],
-      html: `<span class="mk-dot" style="background:${d.color}"></span>${n ? `<span class="mk-b">${n}</span>` : ''}${m.hasPhoto ? '<span class="mk-b cam">📷</span>' : ''}` }),
-  };
+function onFixError(err) {
+  if (err.code === 1) { locState = 'denied'; navigator.geolocation.clearWatch(watchId); watchId = null; }
+  else if (!here) locState = 'off';
+  renderLoc();
 }
-
-// Update markers in place so an open popup (and anything typed in it) survives a re-render
-function syncMarkers() {
-  const members = board().members;
-  const want = new Set(state.marks.filter(m => members.has(m.player)).map(m => m.id));
-  for (const [id, o] of markers) if (!want.has(id)) { markerLayer.removeLayer(o.marker); markers.delete(id); }
-  for (const m of state.marks) {
-    if (!want.has(m.id)) continue;
-    const { sig, icon } = iconFor(m), o = markers.get(m.id);
-    if (!o) {
-      const mk = L.marker([m.lat, m.lng], { icon, zIndexOffset: m.player === 'you' ? 1000 : 0, keyboard: false });
-      mk.bindPopup(() => buildPopup(m.id), { minWidth: 240, maxWidth: 280, autoPanPadding: [20, 20] });
-      mk.addTo(markerLayer);
-      markers.set(m.id, { marker: mk, sig });
-    } else if (o.sig !== sig) { o.marker.setIcon(icon); o.sig = sig; }
-  }
+function renderLoc() {
+  const el = $('locStatus');
+  el.className = 'loc' + (locState === 'on' ? ' on' : '');
+  el.textContent = locState === 'on' ? `Location on · ±${Math.round(here.accM * FT_PER_M).toLocaleString()} ft`
+    : locState === 'waiting' ? 'Finding your location…'
+    : locState === 'denied' ? 'Location off (blocked in browser settings)' : 'Location off';
+  $('btnLocate').classList.toggle('follow', follow && locState === 'on');
 }
+map.on('dragstart', () => { follow = false; renderLoc(); });
+$('btnLocate').onclick = () => {
+  if (locState === 'denied') return toast('Location is blocked. Allow it for this site in your browser settings, then reload.');
+  follow = true;
+  if (here) map.setView([here.lat, here.lng], Math.max(map.getZoom(), FOLLOW_ZOOM));
+  else { startTracking(); toast('Finding your location…'); }
+  renderLoc();
+};
 
-let boardSig = '';
-function renderBoardSelects() {
-  const sig = state.board + '|' + state.parties.map(p => p.id + p.name).join(',');
-  if (sig === boardSig) return;
-  boardSig = sig;
-  for (const sel of document.querySelectorAll('select.board')) {
-    sel.replaceChildren(h('option', { value: 'global' }, 'Global'), ...state.parties.map(p => h('option', { value: p.id }, p.name)));
-    sel.value = state.board;
-  }
+// ---------- Mark your territory (draft pin) ----------
+const pinIcon = () => L.divIcon({ className: 'pin', iconSize: [30, 40], iconAnchor: [15, 38], html: '<div class="pin-head"></div>' });
+
+function startDraft() {
+  if (!state) return;
+  if (draft) return openSheet('draft');
+  const pos = here ? [here.lat, here.lng] : map.getCenter();
+  follow = false; renderLoc();
+  const mk = L.marker(pos, { draggable: true, icon: pinIcon(), zIndexOffset: 3000, keyboard: false, autoPan: true }).addTo(map);
+  draft = { marker: mk };
+  openSheet('draft');
+  map.setView(mk.getLatLng(), Math.max(map.getZoom(), MARK_ZOOM), { animate: false });
+  if (isPhone()) map.panBy([0, Math.round(window.innerHeight * 0.24)], { animate: false }); // keep the pin above the sheet
 }
+function cancelDraft() {
+  if (!draft) return;
+  map.removeLayer(draft.marker);
+  draft = null;
+}
+// While placing a pin, tapping the map moves the pin. Tapping the map never creates a mark.
+map.on('click', e => { if (draft) draft.marker.setLatLng(e.latlng); });
 
-function render() {
-  const b = board();
-  areaLayer.clearLayers();
-  for (const id of b.members) {
-    const region = b.regions[id], me = id === 'you';
-    if (!region.length) continue;
-    L.polygon(region.map(poly => poly.map(ring => ring.map(toLatLng))), {
-      color: DEF[id].color, weight: me ? 2 : 1.5, fillColor: DEF[id].color, fillOpacity: me ? 0.28 : 0.18
-    }).bindTooltip(`<b>${esc(territoryName(id))}</b><br>${DEF[id].name} · ${fmtAcres(acres(region))}`, { sticky: true }).addTo(areaLayer);
+async function saveDraft(fields, msg, btn) {
+  btn.disabled = true; msg.textContent = '';
+  let blob = null;
+  if (fields.file) {
+    try { blob = await preparePhoto(fields.file); }
+    catch (e) { msg.textContent = e.message || 'Could not use that photo.'; btn.disabled = false; return; }
   }
-  syncMarkers();
-
-  landmarkLayer.clearLayers();
-  if (b.id === 'global') for (const lm of state.landmarks) {
-    const on = !!state.unlocked[lm.id];
-    L.marker([lm.lat, lm.lng], { icon: L.divIcon({ className: 'lm' + (on ? ' on' : ''), iconSize: [18, 18], html: on ? '⚑' : '⚐' }), keyboard: false })
-      .bindTooltip(`${esc(lm.name)}${on ? ' · unlocked' : ''}`).addTo(landmarkLayer);
+  const ll = draft.marker.getLatLng(), id = uid();
+  cancelDraft(); closeSheet(true);
+  const m = addMark('you', ll.lat, ll.lng, { id, name: fields.name.trim().slice(0, MARK_NAME_MAX), desc: fields.desc.trim().slice(0, DESC_MAX) });
+  if (blob) {
+    try { await photoPut(id, blob); m.hasPhoto = true; save(); syncMarkers(); }
+    catch { toast('The mark was saved, but its photo could not be.'); }
   }
-
-  renderBoardSelects();
-  if (document.activeElement !== $('tname')) $('tname').value = state.territoryName;
-  const n = state.marks.filter(m => m.player === 'you').length;
-  $('acres').textContent = acres(b.regions.you).toFixed(1);
-  $('sub').textContent = n < MARKS_TO_CLAIM
-    ? `Click the map to drop a mark. ${MARKS_TO_CLAIM - n} more to claim land.`
-    : `${n} marks · ${b.won.toFixed(1)} acres taken`;
-  const ranked = [...b.members].map(id => ({ id, a: acres(b.regions[id]) })).sort((x, y) => y.a - x.a);
-  $('leaders').replaceChildren(...ranked.map(r => h('div', { class: 'row' + (r.id === 'you' ? ' me' : '') },
-    h('span', { class: 'dot', style: `background:${DEF[r.id].color}` }),
-    h('span', { class: 'name', title: `${territoryName(r.id)} (${DEF[r.id].name})` }, territoryName(r.id)),
-    h('span', { class: 'val' }, fmtAcres(r.a)))));
-
-  if (sheetMode === 'stats') renderStats();
 }
 
 // ---------- Sheets ----------
-function openSheet(mode) { sheetMode = mode; $('sheet').classList.add('show'); mode === 'stats' ? renderStats() : renderParties(); }
-function closeSheet() { sheetMode = null; $('sheet').classList.remove('show'); }
-function sheetHeader(title, withBoard) {
+function openSheet(mode, arg = null) {
+  if (sheet.mode === 'draft' && mode !== 'draft') cancelDraft();
+  sheet = { mode, arg };
+  $('sheet').className = 'sheet show' + (mode === 'draft' ? ' half' : '') + (mode === 'welcome' ? ' welcome' : '');
+  $('scrim').classList.toggle('show', mode === 'welcome' || mode === 'rename');
+  renderSheet();
+  $('sheet').scrollTop = 0;
+}
+function closeSheet(force) {
+  if (sheet.mode === 'welcome' && !force) return;
+  if (sheet.mode === 'draft') cancelDraft();
+  sheet = { mode: null, arg: null };
+  $('sheet').className = 'sheet';
+  $('scrim').classList.remove('show');
+}
+$('scrim').onclick = () => closeSheet();
+
+function sheetHeader(title, withBoard, closable = true) {
   const sel = withBoard ? h('select', { class: 'board', 'aria-label': 'Board', onchange: e => setBoard(e.target.value) }) : null;
-  return h('div', { class: 'top' }, h('h2', {}, title), h('div', { class: 'top' }, sel, h('button', { class: 'close', title: 'Close', onclick: closeSheet }, '✕')));
+  return h('div', { class: 'top' }, h('h2', {}, title),
+    h('div', { class: 'top' }, sel, closable ? h('button', { class: 'close', title: 'Close', 'aria-label': 'Close', onclick: () => closeSheet() }, '✕') : null));
+}
+const field = (label, input, extra) => [h('label', { class: 'f' }, label, extra || null), input];
+
+function renderSheet() {
+  const el = $('sheet');
+  const views = { welcome: welcomeView, rename: renameView, draft: draftView, mark: markView, feed: feedView, stats: statsView, parties: partiesView };
+  if (!sheet.mode) return;
+  el.replaceChildren(...views[sheet.mode](sheet.arg).filter(k => k != null && k !== false));
+  boardSig = ''; renderBoardSelects();
 }
 
-function renderStats() {
+function welcomeView() {
+  const name = h('input', { type: 'text', maxLength: TERRITORY_NAME_MAX, placeholder: DEF.you.territory });
+  const btn = h('button', { class: 'btn wide' }, 'Start');
+  btn.onclick = () => {
+    btn.disabled = true; btn.textContent = 'Finding you…';
+    const go = c => startGame(name.value, c);
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => go([p.coords.latitude, p.coords.longitude]), () => go(DEFAULT_CENTER), { enableHighAccuracy: true, timeout: 10000 });
+    else go(DEFAULT_CENTER);
+  };
+  return [
+    sheetHeader('Animal Kingdom', false, false),
+    h('p', { class: 'hint' }, 'Every time you go, mark the spot. Three marks claim a territory, and marking over a friend\'s land takes it from them.'),
+    ...field('Name your territory', name),
+    btn,
+    h('p', { class: 'hint' }, 'Start asks for your location so the map can follow you. Everything stays on this device.'),
+  ];
+}
+
+function renameView() {
+  const name = h('input', { type: 'text', maxLength: TERRITORY_NAME_MAX, value: state.territoryName, placeholder: DEF.you.territory });
+  const ok = () => { state.territoryName = name.value.trim().slice(0, TERRITORY_NAME_MAX); save(); closeSheet(); render(); };
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  setTimeout(() => name.focus(), 50);
+  return [sheetHeader('Name your territory', false), ...field('Name', name), h('div', { class: 'line end' }, h('button', { class: 'btn', onclick: ok }, 'Save'))];
+}
+
+function draftView() {
+  const name = h('input', { type: 'text', maxLength: MARK_NAME_MAX, placeholder: 'Unnamed spot' });
+  const count = h('span', { class: 'count' }, `0/${DESC_MAX}`);
+  const desc = h('textarea', { maxLength: DESC_MAX, placeholder: 'What happened here?', rows: 2 });
+  desc.addEventListener('input', () => { count.textContent = `${desc.value.length}/${DESC_MAX}`; });
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif' });
+  const msg = h('div', { class: 'msg' }), btn = h('button', { class: 'btn' }, 'Save');
+  btn.onclick = () => saveDraft({ name: name.value, desc: desc.value, file: file.files[0] }, msg, btn);
+  return [
+    sheetHeader('Mark your territory', false),
+    h('p', { class: 'hint' }, here ? 'Drag the pin or tap the map to adjust.' : 'Location is off, so the pin starts at the map center. Drag it or tap the map to place it.'),
+    ...field('Name', name), ...field('Description', desc, count), ...field('Photo', file), msg,
+    h('div', { class: 'line end' }, h('button', { class: 'lnk', onclick: () => closeSheet() }, 'Cancel'), btn),
+  ];
+}
+
+let refreshComments = () => {};
+function markView(markId) {
+  const m = markById(markId);
+  if (!m) { setTimeout(() => closeSheet(), 0); return []; }
+  const mine = m.player === 'you';
+  if (sheet.edit) return markEditView(m);
+  const photo = h('div', { class: 'photo' });
+  if (m.hasPhoto) loadPhoto(m.id, url => photo.replaceChildren(h('img', { src: url, alt: 'Mark photo', onclick: () => openLightbox(url) })));
+  const head = h('h3', {}), list = h('div', {});
+  refreshComments = id => {
+    if (id && id !== m.id) return;
+    head.textContent = `Comments (${m.comments.length})`;
+    list.replaceChildren(...(m.comments.length ? m.comments.map(c => h('div', { class: 'cm' },
+      c.player === 'you' ? h('button', { class: 'x', title: 'Delete comment', 'aria-label': 'Delete comment', onclick: () => deleteComment(m, c.id) }, '✕') : null,
+      h('b', {}, DEF[c.player].name), ' ', h('span', { class: 'muted' }, fmtTime(c.t)), h('div', {}, c.text)))
+      : [h('div', { class: 'item muted' }, 'No comments yet.')]));
+  };
+  refreshComments();
+  const input = h('input', { type: 'text', maxLength: COMMENT_MAX, placeholder: 'Add a comment' });
+  const post = () => { if (addComment(m, 'you', input.value)) input.value = ''; };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') post(); });
+  return [
+    sheetHeader('', false),
+    h('div', { class: 'pt' }, m.name || 'Unnamed spot'),
+    h('div', { class: 'muted' }, h('span', { class: 'dot', style: `display:inline-block;margin-right:6px;background:${DEF[m.player].color}` }), `${DEF[m.player].name} · ${fmtTime(m.t)}`),
+    m.desc ? h('p', { class: 'desc' }, m.desc) : null,
+    photo, head, list,
+    h('div', { class: 'line' }, input, h('button', { class: 'btn', onclick: post }, 'Post')),
+    mine ? h('div', { class: 'line end' },
+      h('button', { class: 'btn ghost', onclick: () => { sheet.edit = true; renderSheet(); } }, 'Edit'),
+      h('button', { class: 'lnk red', onclick: () => {
+        if ((m.hasPhoto || m.comments.length) && !confirm('Remove this mark? Its photo and comments will be deleted too.')) return;
+        removeMark(m.id);
+      } }, 'Remove mark')) : null,
+  ];
+}
+
+function markEditView(m) {
+  refreshComments = () => {};
+  const name = h('input', { type: 'text', maxLength: MARK_NAME_MAX, value: m.name, placeholder: 'Unnamed spot' });
+  const count = h('span', { class: 'count' }, `${m.desc.length}/${DESC_MAX}`);
+  const desc = h('textarea', { maxLength: DESC_MAX, value: m.desc, placeholder: 'What happened here?' });
+  desc.addEventListener('input', () => { count.textContent = `${desc.value.length}/${DESC_MAX}`; });
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif' });
+  const msg = h('div', { class: 'msg' }), btn = h('button', { class: 'btn' }, 'Save');
+  const done = () => { sheet.edit = false; renderSheet(); };
+  btn.onclick = async () => {
+    btn.disabled = true; msg.textContent = '';
+    if (file.files[0]) {
+      try { await photoPut(m.id, await preparePhoto(file.files[0])); m.hasPhoto = true; }
+      catch (e) { msg.textContent = e.message || 'Could not save the photo.'; btn.disabled = false; return; }
+    }
+    m.name = name.value.trim().slice(0, MARK_NAME_MAX);
+    m.desc = desc.value.trim().slice(0, DESC_MAX);
+    save(); syncMarkers(); done();
+  };
+  return [
+    sheetHeader('Edit mark', false),
+    ...field('Name', name), ...field('Description', desc, count), ...field(m.hasPhoto ? 'Replace photo' : 'Add photo', file), msg,
+    h('div', { class: 'line end' }, h('button', { class: 'lnk', onclick: done }, 'Cancel'), btn),
+  ];
+}
+
+function openMark(markId) {
+  const m = markById(markId);
+  if (!m) return;
+  follow = false; renderLoc();
+  sheet.edit = false;
+  openSheet('mark', markId);
+  map.setView([m.lat, m.lng], Math.max(map.getZoom(), FOLLOW_ZOOM));
+  if (isPhone()) map.panBy([0, Math.round(window.innerHeight * 0.3)], { animate: false });
+}
+
+function feedView() {
+  const items = feedItems();
+  return [
+    sheetHeader('Feed', true),
+    ...(items.length ? items.map(it => {
+      const color = DEF[it.kind === 'capture' ? it.e.to : it.kind === 'comment' ? it.c.player : it.kind === 'landmark' ? 'you' : it.m.player].color;
+      const thumb = it.kind === 'mark' && it.m.hasPhoto ? h('img', { class: 'thumb', alt: '' }) : null;
+      if (thumb) loadPhoto(it.m.id, url => { thumb.src = url; });
+      const go = () => {
+        if (it.kind === 'landmark') { closeSheet(); follow = false; renderLoc(); map.setView([it.lm.lat, it.lm.lng], FOLLOW_ZOOM); }
+        else if (it.m) openMark(it.m.id);
+      };
+      return h('div', { class: 'item tap', onclick: go },
+        h('span', { class: 'dot', style: `background:${color}` }),
+        h('div', { style: 'flex:1;min-width:0' }, feedText(it), h('span', { class: 'when' }, fmtTime(it.t))), thumb);
+    }) : [h('div', { class: 'item muted' }, 'Nothing yet.')]),
+  ];
+}
+
+function leaderRows(b) {
+  return [...b.members].map(id => ({ id, a: acres(b.regions[id]) })).sort((x, y) => y.a - x.a).map(r => h('div', { class: 'row' + (r.id === 'you' ? ' me' : '') },
+    h('span', { class: 'dot', style: `background:${DEF[r.id].color}` }),
+    h('span', { class: 'name', title: `${territoryName(r.id)} (${DEF[r.id].name})` }, territoryName(r.id), h('span', { class: 'muted' }, ` · ${DEF[r.id].name}`)),
+    h('span', { class: 'val' }, fmtAcres(r.a))));
+}
+
+function statsView() {
   const b = board(), you = b.regions.you;
   const kv = (k, v) => h('div', { class: 'kv' }, h('span', {}, k), h('b', {}, v));
   const unlockedCount = state.landmarks.filter(lm => state.unlocked[lm.id]).length;
-  $('sheet').replaceChildren(
+  return [
     sheetHeader('Stats', true),
+    h('h3', {}, 'Leaderboard'), ...leaderRows(b),
     h('h3', {}, 'Records'),
     kv('Territory', territoryName('you')),
     kv('Current territory', fmtAcres(acres(you))),
@@ -739,43 +905,115 @@ function renderStats() {
     kv('Your marks', String(state.marks.filter(m => m.player === 'you').length)),
     h('h3', {}, 'Capture history'),
     ...(b.history.length ? b.history.slice().reverse().map(e => h('div', { class: 'item' },
-      h('span', { class: 'muted' }, fmtTime(e.t) + ' · '),
-      e.to === 'you' ? `You took ${e.acres.toFixed(1)} acres from ${DEF[e.from].name}` : `${DEF[e.to].name} took ${e.acres.toFixed(1)} acres from you`))
+      e.to === 'you' ? `You took ${e.acres.toFixed(1)} acres from ${DEF[e.from].name}` : `${DEF[e.to].name} took ${e.acres.toFixed(1)} acres from you`,
+      h('span', { class: 'when' }, fmtTime(e.t))))
       : [h('div', { class: 'item muted' }, 'No captures yet.')]),
     h('h3', {}, `Landmarks · ${unlockedCount} of ${state.landmarks.length} unlocked (Global board)`),
     ...(state.landmarks.length ? state.landmarks.map(lm => {
       const t = state.unlocked[lm.id];
-      return h('div', { class: 'item' }, h('b', {}, (t ? '⚑ ' : '⚐ ') + lm.name), h('br'),
-        h('span', { class: 'muted' }, t ? `Unlocked ${fmtTime(t)} · ${heldNow(lm) ? 'held now' : 'not held now'}` : 'Locked'));
+      return h('div', { class: 'item' }, h('b', {}, (t ? '⚑ ' : '⚐ ') + lm.name),
+        h('span', { class: 'when' }, t ? `Unlocked ${fmtTime(t)} · ${heldNow(lm) ? 'held now' : 'not held now'}` : 'Locked'));
     }) : [h('div', { class: 'item muted' }, 'No landmarks in this game.')]),
-  );
-  boardSig = ''; renderBoardSelects();
+  ];
 }
 
-function renderParties() {
+function partiesView() {
   const name = h('input', { type: 'text', maxLength: PARTY_NAME_MAX, placeholder: 'Party name' });
   const checks = BOTS.map(d => h('input', { type: 'checkbox', value: d.id }));
   const msg = h('div', { class: 'msg' });
   const create = () => {
     const err = createParty(name.value, checks.filter(c => c.checked).map(c => c.value));
-    if (err) msg.textContent = err; else renderParties();
+    if (err) msg.textContent = err; else { closeSheet(); toast(`Party created. You're now viewing ${board().id === 'global' ? 'Global' : state.parties.at(-1).name}.`); }
   };
-  $('sheet').replaceChildren(
+  return [
     sheetHeader('Parties', false),
-    h('p', { class: 'muted', style: 'margin-top:6px;font-size:13px' }, 'Play against only the people you pick. Your marks count everywhere; land is separate on each board.'),
+    h('p', { class: 'hint' }, 'Play against only the people you pick. Your marks count everywhere; land is separate on each board.'),
     h('h3', {}, 'Your parties'),
     ...(state.parties.length ? state.parties.map(p => h('div', { class: 'item top' },
-      h('div', {}, h('b', {}, p.name), h('br'), h('span', { class: 'muted' }, ['You', ...p.members.map(id => DEF[id].name)].join(', '))),
+      h('div', { style: 'min-width:0' }, h('b', {}, p.name), h('span', { class: 'when' }, ['You', ...p.members.map(id => DEF[id].name)].join(', '))),
       h('div', { class: 'top' },
         h('button', { class: 'btn ghost', onclick: () => { setBoard(p.id); closeSheet(); } }, 'Open'),
-        h('button', { class: 'lnk red', onclick: () => { if (confirm(`Delete the party "${p.name}"?`)) { deleteParty(p.id); renderParties(); } } }, 'Delete'))))
+        h('button', { class: 'lnk red', onclick: () => { if (confirm(`Delete the party "${p.name}"?`)) { deleteParty(p.id); renderSheet(); } } }, 'Delete'))))
       : [h('div', { class: 'item muted' }, 'No parties yet.')]),
     h('h3', {}, 'New party'),
     name,
-    h('div', { class: 'checks' }, ...BOTS.map((d, i) => h('label', {}, checks[i], ' ', d.name))),
+    h('div', { class: 'checks' }, ...BOTS.map((d, i) => h('label', {}, checks[i], d.name))),
     h('button', { class: 'btn', onclick: create }, 'Create party'),
     msg,
-  );
+  ];
+}
+
+// ---------- Render ----------
+function iconFor(m) {
+  const d = DEF[m.player], me = m.player === 'you', n = m.comments.length;
+  const s = 28, dot = me ? 16 : 12, off = (s - dot) / 2;   // 28 px tap target around a small dot
+  return {
+    sig: `${m.hasPhoto}|${n}`,
+    icon: L.divIcon({ className: 'mk', iconSize: [s, s], iconAnchor: [s / 2, s / 2],
+      html: `<span class="mk-dot" style="left:${off}px;top:${off}px;width:${dot}px;height:${dot}px;background:${d.color}"></span>` +
+            `${n ? `<span class="mk-b">${n}</span>` : ''}${m.hasPhoto ? '<span class="mk-b cam">📷</span>' : ''}` }),
+  };
+}
+
+// Update markers in place (no flicker, and a tap in progress isn't lost)
+function syncMarkers() {
+  const members = board().members;
+  const want = new Set(state.marks.filter(m => members.has(m.player)).map(m => m.id));
+  for (const [id, o] of markers) if (!want.has(id)) { markerLayer.removeLayer(o.marker); markers.delete(id); }
+  for (const m of state.marks) {
+    if (!want.has(m.id)) continue;
+    const { sig, icon } = iconFor(m), o = markers.get(m.id);
+    if (!o) {
+      const mk = L.marker([m.lat, m.lng], { icon, zIndexOffset: m.player === 'you' ? 1000 : 0, keyboard: false });
+      mk.on('click', () => { if (!draft) openMark(m.id); });
+      mk.addTo(markerLayer);
+      markers.set(m.id, { marker: mk, sig });
+    } else if (o.sig !== sig) { o.marker.setIcon(icon); o.sig = sig; }
+  }
+}
+
+let boardSig = '';
+function renderBoardSelects() {
+  if (!state) return;
+  const sig = state.board + '|' + state.parties.map(p => p.id + p.name).join(',');
+  if (sig === boardSig) return;
+  boardSig = sig;
+  for (const sel of document.querySelectorAll('select.board')) {
+    sel.replaceChildren(h('option', { value: 'global' }, 'Global'), ...state.parties.map(p => h('option', { value: p.id }, p.name)));
+    sel.value = state.board;
+  }
+}
+
+function render() {
+  if (!state) return;
+  const b = board();
+  areaLayer.clearLayers();
+  for (const id of b.members) {
+    const region = b.regions[id], me = id === 'you';
+    if (!region.length) continue;
+    L.polygon(region.map(poly => poly.map(ring => ring.map(toLatLng))), {
+      color: DEF[id].color, weight: me ? 2 : 1.5, fillColor: DEF[id].color, fillOpacity: me ? 0.28 : 0.18, bubblingMouseEvents: true
+    }).bindTooltip(`<b>${esc(territoryName(id))}</b><br>${DEF[id].name} · ${fmtAcres(acres(region))}`, { sticky: true }).addTo(areaLayer);
+  }
+  syncMarkers();
+
+  landmarkLayer.clearLayers();
+  if (b.id === 'global') for (const lm of state.landmarks) {
+    const on = !!state.unlocked[lm.id];
+    L.marker([lm.lat, lm.lng], { icon: L.divIcon({ className: 'lm' + (on ? ' on' : ''), iconSize: [24, 24], html: on ? '⚑' : '⚐' }), keyboard: false })
+      .bindTooltip(`${esc(lm.name)}${on ? ' · unlocked' : ''}`).addTo(landmarkLayer);
+  }
+
+  renderBoardSelects();
+  $('tnText').textContent = territoryName('you');
+  const n = state.marks.filter(m => m.player === 'you').length;
+  $('acres').textContent = acres(b.regions.you).toFixed(1);
+  $('sub').textContent = n < MARKS_TO_CLAIM
+    ? `${n} mark${n === 1 ? '' : 's'} · ${MARKS_TO_CLAIM - n} more to claim land`
+    : `${n} marks · ${b.won.toFixed(1)} acres taken`;
+  $('leaders').replaceChildren(...leaderRows(b));
+  renderLoc();
+  if (sheet.mode === 'stats' || sheet.mode === 'feed') renderSheet();
 }
 
 let toastTimer;
@@ -786,46 +1024,25 @@ function toast(msg) {
 }
 
 // ---------- Wire up ----------
-map.on('click', e => {
-  if (!state) return;
-  const m = addMark('you', e.latlng.lat, e.latlng.lng);
-  openMarkPopup(m.id, true);
-});
-
-$('btnLocate').onclick = () => {
-  if (!state) return;
-  if (!navigator.geolocation) return toast('Location is not available. Click the map instead.');
-  navigator.geolocation.getCurrentPosition(pos => {
-    const m = addMark('you', pos.coords.latitude, pos.coords.longitude);
-    map.setView([pos.coords.latitude, pos.coords.longitude], 17);
-    openMarkPopup(m.id, true);
-  }, () => toast('Could not get your location. Click the map instead.'));
-};
-
+$('btnMark').onclick = startDraft;
 $('boardSel').onchange = e => setBoard(e.target.value);
-$('tname').addEventListener('change', e => {
-  state.territoryName = e.target.value.trim().slice(0, TERRITORY_NAME_MAX);
-  e.target.value = state.territoryName;
-  save(); render();
-});
-$('tname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-$('lnkStats').onclick = () => openSheet('stats');
-$('lnkParties').onclick = () => openSheet('parties');
+$('tnEdit').onclick = () => openSheet('rename');
+$('navFeed').onclick = () => openSheet('feed');
+$('navStats').onclick = () => openSheet('stats');
+$('navParties').onclick = () => openSheet('parties');
 $('lnkReset').onclick = () => {
   if (!confirm('Erase all marks, photos and parties and start over?')) return;
   localStorage.removeItem(STORE_KEY);
   photoClear().catch(() => {});
-  state = null; pauseFriends(false); closeSheet(); map.closePopup();
-  markerLayer.clearLayers(); markers.clear();
-  init();
+  cancelDraft(); closeSheet(true);
+  state = null; boards = {}; pauseFriends(false);
+  markerLayer.clearLayers(); markers.clear(); areaLayer.clearLayers(); landmarkLayer.clearLayers();
+  openSheet('welcome');
 };
 
 function init() {
-  const start = c => { newState(c); save(); map.setView(c, START_ZOOM); render(); };
-  if (state) { rebuildAll(); map.setView(state.center, START_ZOOM); render(); return; }
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(pos => start([pos.coords.latitude, pos.coords.longitude]), () => start(DEFAULT_CENTER), { timeout: 5000 });
-  } else start(DEFAULT_CENTER);
+  if (state) { rebuildAll(); map.setView(state.center, START_ZOOM); render(); startTracking(); return; }
+  openSheet('welcome');   // first start: name your territory, then Start asks for location
 }
 
 init();
