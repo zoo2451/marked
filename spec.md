@@ -1,6 +1,6 @@
 # Animal Kingdom: Spec
 
-> **Status: proposal (2026-12-03, Charlie Wilson).** This version adds the Animal Kingdom name, territory names, parties, a Stats screen, landmarks, and mark names, descriptions, photos and comments, and changes the Calculations section. Per AGENTS.md, Caleb must agree to the Calculations changes before any of it is built. The live app still runs the previous version (capture rule, no parties).
+> **Status: proposal (2026-12-03, Charlie Wilson).** This version adds the Animal Kingdom name, territory names, parties, a Stats screen, landmarks, and mark names, descriptions, photos and comments, and changes the Calculations section. Per AGENTS.md, Caleb must agree to the Calculations changes before any of it is built. Built on the `animal-kingdom` branch; the live site (main) still runs the previous version until Caleb agrees and the branch is merged.
 
 ## Purpose
 A location game in the style of check-in map apps: every time you pee somewhere, you drop a mark on a map, like an animal marking its territory. Three marks claim a territory, the smallest shape that encloses all your marks, and you give it a name. Each mark can have its own name, a description and a photo, and players can comment on each other's marks. Mark over another player's land and you take it from them. Play against everyone at once (Global) or in a party with only the people you pick. A Stats screen shows your records, every capture, and the landmarks you've claimed. The app turns the geometry behind surveying and land parcels (convex hulls, polygon area and perimeter, polygon clipping, point-in-polygon tests) into a game.
@@ -21,7 +21,7 @@ College students playing with friends, on a phone or laptop. They know how to us
 | Delete party | Parties screen, with a confirm dialog | — |
 | Mark name | text box in the mark popup, optional | 0–40 characters, trimmed; blank shows "Unnamed spot" |
 | Mark description | text box in the mark popup, optional | 0–280 characters |
-| Mark photo | "Add photo" in the mark popup, optional; one photo per mark | JPEG, PNG, WebP or HEIC image up to 10 MB; anything else is rejected with a message |
+| Mark photo | "Add photo" in the mark popup, optional; one photo per mark | JPEG, PNG, WebP or HEIC image up to 10 MB; anything else is rejected with a message. HEIC works only in browsers that can open it (Safari); elsewhere the message suggests a JPEG |
 | Comment | text box under any mark (yours or another player's) | 1–280 characters, trimmed; posted as you |
 | Delete comment | ✕ on one of your own comments | — |
 | Reset game | "Reset" link, with a confirm dialog | — |
@@ -125,7 +125,7 @@ Run in order after `blankGame()`.
 | C4 | you: (1000,500) | You 23.0 acres again; Jake 14.3 |
 | C5 | check no overlap | You + Jake = 37.3 acres, the area of the two hulls combined |
 | C6 | remove your mark at (1500,1000) | replayed without it: You 11.5 acres (triangle); Jake 23.9 |
-| C7 | Stats after C6 | largest ever 11.5 (the 23.0 square never happened in the replay); capture history matches the replay |
+| C7 | Stats after C6 | largest ever 11.5 (the 23.0 square never happened in the replay); capture history, oldest first: you took 8.6 acres from Jake, Jake took 10.5 from you, you took 10.5 from Jake |
 
 ### Records and names
 - N1: After G4, Stats shows current 23.0 acres, perimeter 4,000 ft, largest ever 23.0 acres, and 5 marks.
@@ -148,7 +148,7 @@ Run in order after `blankGame()`.
 Run in order after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
-| L1 | `addLandmarkFeet('Test Rock', 500, 500)`; you: (0,0), (1000,0), (1000,1000) | "Landmark unlocked: Test Rock!"; Stats: 1 of 1 unlocked, held now |
+| L1 | `addLandmarkFeet('Test Rock', 700, 300)`; you: (0,0), (1000,0), (1000,1000) | "Landmark unlocked: Test Rock!"; Stats: 1 of 1 unlocked, held now |
 | L2 | jake: (0,0), (1000,0), (1000,1000), (0,1000) | Test Rock still unlocked, but not held now |
 | L3 | new game (Reset) | exactly 8 landmarks, all names different, all within 1 mile of the start |
 | L4 | a landmark inside a hole in your territory | not held |
