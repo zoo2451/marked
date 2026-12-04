@@ -100,10 +100,14 @@ For geometry tests, open the browser console and place marks with `addMark('you'
 - X6: Narrow phone-width window → everything usable.
 
 ## Team workflow
-Replace the names. Each person writes and commits their own spec sections and features from their own GitHub account.
 | Person | Spec sections | Features |
 |---|---|---|
-| Name 1 (repo owner) | Purpose, Users, Platform | Repo setup, map, marks, GitHub Pages deploy |
-| Name 2 | Calculations (geometry) | Convex hull, area, contested-border test |
-| Name 3 | Calculations (battle), Screens | Battle dialog, scoring, mark removal |
-| Name 4 | Out of scope, Validation plan | Simulated friends, leaderboard, running validation and recording results |
+| Charlie Wilson (zoo2451, repo owner) | Purpose, Users, Platform and structure, Calculations (projection, geometry) | Repo setup, map and marks, convex hull, area, contested-border test, GitHub Pages deploy |
+| Caleb Chandler | Inputs, Outputs, Screens, Calculations (battle, simulated friends), Out of scope, Validation plan | Battle dialog, scoring, mark removal, simulated friends, leaderboard, running validation and recording results |
+
+**How we work together**
+- Each person writes and commits their own spec sections and features from their own GitHub account.
+- Pull before starting; push as soon as a change passes validation.
+- Only one of us edits spec.md at a time. Say so in our team chat before starting, and push when done.
+- Changes to the Calculations section need both of us to agree first.
+- Before each submission, both of us rerun the full validation plan and record the results.
