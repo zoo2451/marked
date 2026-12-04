@@ -98,7 +98,9 @@ Web app: one `index.html` file (HTML, CSS, JavaScript) published with GitHub Pag
 marked/
   index.html
   spec.md
+  README.md                 what it is, how to use and run it, contribution report
   AGENTS.md
+  docs/screenshots/*.png    phone screenshots used in the README
   prompt-logs/<github-username>.md
 ```
 
