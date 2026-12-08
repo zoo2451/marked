@@ -2,9 +2,9 @@
 
 **Play it:** https://zoo2451.github.io/marked/ (best on a phone)
 
-Animal Kingdom is a map game for college students playing with friends. Every time you pee somewhere, you drop a mark on the map, the way an animal marks its territory. Three marks claim a territory: the smallest shape that encloses all your marks. You name it, and the app shows its area in acres. Mark over a friend's land and you take that land from them. You can play against everyone (Global) or in a party with only the people you pick.
+Animal Kingdom is a map game for college students playing with friends. It's built on olfactory territoriality: animals hold ground by scent-marking it. Every time you pee somewhere, you drop a mark on the map, and the mark gives off a 1,000 ft scent circle. Circles that touch merge into one bigger circle (up to half a mile across in radius), and a closed ring of circles, the olfactory bowl, claims everything inside it. You name your territory, and the app shows its area in acres. Mark over a friend's land and you take that land from them (last mark wins). You can play against everyone (Global) or in an ecosystem with only the people you pick, and every week the player holding the most land in each ecosystem wins the week.
 
-Behind the joke is the geometry used to survey land parcels: convex hulls, polygon area and perimeter, polygon clipping, and point-in-polygon tests. Players never need to know any of it.
+Behind the joke is the geometry used to survey land parcels: circles and smallest enclosing circles, polygon area and perimeter, polygon clipping, and point-in-polygon tests. Players never need to know any of it.
 
 CCE 270 final project by Charlie Wilson and Caleb Chandler. The full design, rules and validation plan are in [spec.md](spec.md).
 
@@ -12,9 +12,9 @@ CCE 270 final project by Charlie Wilson and Caleb Chandler. The full design, rul
 
 1. **Start.** On first launch, name your territory and tap Start. The app asks for your location and starts the game where you are. If you say no, it starts at BYU campus.
 2. **Mark your territory.** Tap the big button. A pin drops at your location (or at the map center if location is off). Drag the pin if you need to, add an optional name, description and photo, and tap Save. Tapping the map never creates a mark by accident.
-3. **Claim and capture land.** With 3 marks you own the shape around them. Any of a friend's land inside your new shape becomes yours. If a friend cuts part of your territory off, that land comes back only when you mark again within 600 ft of it.
+3. **Claim and capture land.** Every mark claims a 1,000 ft scent circle (72.0 acres). Keep your marks close: touching circles merge into one bigger circle. Ring an area with your circles and, if no rival has a mark inside, you claim the whole inside (the olfactory bowl). Any of a friend's land under your new circle becomes yours, and they can take it back the same way.
 4. **Talk about it.** Tap any mark to see its details and photo, and to comment.
-5. **Follow along.** Feed shows what everyone is doing. Stats shows your records, every capture, and the landmarks you've claimed. Parties lets you make a smaller game with just certain friends.
+5. **Follow along.** Feed shows what everyone is doing. Stats shows your records, your weekly wins, every capture, and the landmarks you've claimed. Ecosystems lets you make a smaller game with just certain friends, with its own leaderboard and weekly winner.
 
 | Map | New mark | Mark details |
 |---|---|---|
@@ -38,31 +38,34 @@ CCE 270 final project by Charlie Wilson and Caleb Chandler. The full design, rul
 All the rules are in [spec.md, "Calculations / rules"](spec.md#calculations--rules), and every number is a named constant with its units near the top of the script in `index.html`.
 
 - **Flat map in feet.** Each mark's latitude and longitude become feet east and north of the start point: 362,664 ft per degree of latitude, and 365,223 ft × cos(start latitude) per degree of longitude.
-- **Territory = convex hull** of your marks (Andrew's monotone chain), once you have 3 marks that aren't in a line.
-- **Capture.** Your first territory claims the whole hull. After that, each new mark claims the part of the hull that is new, plus the part of the hull within 600 ft of the new mark. That claim is added to your land and cut out of everyone else's using polygon clipping. The 600 ft rule is how you win back land that someone cut off.
+- **Scent circles.** Each mark is a 1,000 ft circle, drawn and measured as a 64-sided polygon.
+- **Merging.** When a new circle touches others, they merge into the smallest circle that encloses them all (found with Welzl's smallest-enclosing-circle algorithm on the marks, plus 1,000 ft). A merge that would pass a 2,640 ft radius doesn't happen, so a long line of marks can't snowball into one giant circle.
+- **Olfactory bowl.** Holes of at least 1 acre in the union of your circles are filled in, unless another player has a mark inside (ray-casting point-in-polygon test).
+- **Capture (last mark wins).** Each mark claims the new part of your scent area plus the whole circle that now holds the mark. That claim is added to your land and cut out of everyone else's using polygon clipping.
+- **Weekly challenge.** At Monday 12:00 am each week, whoever holds the most acres on each board wins that week; ties share it.
 - **Area and perimeter.** Area uses the shoelace formula (outer rings minus holes), divided by 43,560 ft² per acre. Perimeter is the total length of every edge.
-- **Replay.** Each board (Global and each party) is rebuilt by replaying its members' marks in the order they were made. Removing a mark replays the whole board, so the result is always the same as if that mark had never existed.
+- **Replay.** Each board (Global and each ecosystem) is rebuilt by replaying its members' marks in time order. Removing a mark replays the whole board, so the result is always the same as if that mark had never existed.
 - **Rounding.** Corners snap to a 0.5 ft grid and slivers under 25 ft² are dropped. This keeps the clipping library from failing on nearly identical edges.
 - **Landmarks** are made-up spots near the start. You claim one when it's inside your territory on the Global board.
 
 ## Validation
 
-The spec's [validation plan](spec.md#validation-plan) has known-answer cases for geometry, captures, reclaiming land, records, parties, landmarks, mark details, the marking flow and the Feed, plus attempts to break the app. You can run the geometry and capture cases yourself in the browser console (F12):
+The spec's [validation plan](spec.md#validation-plan) has known-answer cases for scent circles and merging, the olfactory bowl, captures, records, ecosystems, the weekly challenge, landmarks, mark details, the marking flow and the Feed, plus attempts to break the app. You can run the geometry and capture cases yourself in the browser console (F12):
 
 ```js
 blankGame();                 // clear everything and pause the simulated players
-addMarkFeet('you', 0, 0);
-addMarkFeet('you', 1000, 0);
-addMarkFeet('you', 0, 1000); // card shows 11.5 acres: a right triangle with 1,000 ft legs
-addMarkFeet('you', 1000, 1000); // 23.0 acres: a 1,000 ft square
+addMarkFeet('you', 0, 0);       // card shows 72.0 acres: one 1,000 ft scent circle
+addMarkFeet('you', 2000, 0);    // 288.0 acres: the two circles touch and merge into one 2,000 ft circle
+addMarkFeet('you', 4000, 0);    // 360.1 acres: merging again would pass the half-mile cap, so this circle stays separate
+advanceDays(7);                 // the week ends: "You won the week of … in Global with 360.1 acres!"
 ```
 
-Other helpers: `addLandmarkFeet(name, east, north)`, `simulateComment()`, and `pauseFriends(false)` to turn the simulated players back on.
+Other helpers: `addMarkFeet(player, east, north, daysAgo)`, `advanceDays(n)` and `resetClock()` for the game clock, `addLandmarkFeet(name, east, north)`, `simulateComment()`, and `pauseFriends(false)` to turn the simulated players back on.
 
 **Results so far** (details in spec.md):
-- 100 automated checks pass. They run the app's real code against the spec's known answers.
-- 8 random games of 200 marks each finished with 0 clipping errors. The largest overlap between two territories was 0.024 acres.
-- On a laptop, a new mark takes about 6 ms, and replaying after a removal takes about 1.1 s (the limit is 2 s). Phone timing is still to be measured.
+- Scent circles (2026-12-07): 52 automated checks pass, covering every known-answer case for circles, merging, the bowl, last-mark-wins capture, ecosystems, the Feed, landmarks and the weekly challenge. They run the app's real code.
+- 8 random games of 200 marks each finished with 0 clipping errors. The largest overlap between two territories was 0.002 acres.
+- On a laptop, a new mark takes at most about 50 ms, and replaying a 200-mark game after a removal takes about 1.9 s (the limit is 2 s). Phone timing is still to be measured and may be over the limit.
 - Checked in a 390 × 844 phone frame in Edge: the pin stays visible above the sheet, map taps add no marks, and the dots stay on their spots at every zoom.
 - Still to check by hand on real phones: GPS tracking, the full marking flow, photos, and the iPhone and Android layout. The list is in spec.md.
 

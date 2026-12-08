@@ -79,3 +79,12 @@
 
 **Summary of response:** On a new reclaim-near branch (needs Charlie's OK, since it changes Calculations), changed the capture rule: a new mark claims only its hull's growth plus the hull within 600 ft of the mark, so cut-off land returns only when you mark near it. Checked expected answers with an independent model, updated spec cases C3, C4 and C7, and added R1–R3. A random stress test found the clipping library failing (4–60 times per game, overlaps up to 1.5 acres); fixed by rounding corners to 0.5 ft and dropping slivers, giving 0 failures. 100 automated checks pass. Replay after removal is now about 1.1 s on a laptop and may exceed 2 s on phones. Pushed the branch; not merged.
 **Files changed:** marked/index.html, marked/spec.md, prompt-logs/cjchand11.md
+
+## 2026-12-07 19:22 (local time)
+*(Typed by Caleb Chandler on Charlie Wilson's computer, so the commit with this entry shows Charlie as its author.)*
+
+**Prompt:**
+> Hi this is caleb from Charlie's computer. Add this to my specs/prompts. Go ahead and build out scent circles as it will make the presentation better. I approve of what Charlie has recommended. What do I have to do specifically to get full points?
+
+**Summary of response:** Recorded Caleb's agreement to the scent-circles proposal in spec.md and built Charlie's share of it on the scent-circles branch: scent circles, merging with the half-mile cap, the olfactory bowl, last-mark-wins capture, ecosystems, the weekly challenge with weekly wins in Stats, and game clock helpers. Ran the known-answer tests in Node (52 of 52 pass after fixing a replay that took 2.2 s and two wrong expected values in the spec), checked it in headless Edge, and updated the README and the spec's validation results. Left the scent fade and dark mode for Caleb to build from his own computer, and listed what he has to do for full points.
+**Files changed:** index.html, spec.md, README.md, prompt-logs/cjchand11.md

@@ -2,7 +2,9 @@
 
 > **Status:** Animal Kingdom spec proposed by Charlie Wilson and agreed by Caleb Chandler on 2026-12-03. Caleb then added location tracking, the "Mark your territory" flow, the Feed, a welcome screen, and a phone-first layout, and fixed marker drift and accidental map-click marks.
 >
-> **Proposal, 2026-12-07, Charlie Wilson (branch `scent-circles`), waiting for Caleb's agreement:** scent circles replace the convex hull; circles that touch merge, up to a half-mile cap; the olfactory bowl bonus; marks fade after 7 days; parties are renamed ecosystems and each runs a weekly challenge, with weekly wins in Stats; dark mode. This changes the Calculations section and several of Caleb's features (capture rule, map design, Stats), so nothing is built until he agrees. The known answers below were computed with a script that applies these rules using the same polygon-clipping library and rounding as the app.
+> **Scent circles, 2026-12-07:** proposed by Charlie Wilson and **agreed by Caleb Chandler on 2026-12-07** (Caleb gave his agreement in a prompt typed on Charlie's computer; it is in prompt-logs/cjchand11.md). Scent circles replace the convex hull; circles that touch merge, up to a half-mile cap; the olfactory bowl bonus; marks fade after 7 days; parties are renamed ecosystems and each runs a weekly challenge, with weekly wins in Stats; dark mode. The known answers below were computed with a script that applies these rules using the same polygon-clipping library and rounding as the app.
+>
+> **Built so far (branch `scent-circles`):** scent circles, merging and the cap, the olfactory bowl, last-mark-wins capture, ecosystems, the weekly challenge with weekly wins in Stats, and the game clock helpers. **Still to build, assigned to Caleb:** scent fade (and the faded/fading mark styles) and dark mode. Until then, marks never fade and the map is light, so validation cases SF1–SF5, B3–B5, WK2 and X10 can't pass yet.
 
 ## Purpose
 A location game in the style of check-in map apps, built on **olfactory territoriality**: animals hold a range by scent-marking it, and the range lasts only as long as the scent is fresh. Every time you pee somewhere, you drop a mark on a map. Each mark gives off a scent circle; circles that touch merge into one bigger circle, and a closed ring of scent (the olfactory bowl) claims everything inside it. Marks fade after 7 days, so land has to be kept up, not just taken once. Marks are the game's **semiochemical communication**: they are the signal other players read to know who holds the ground, and they also carry a name, a description, a photo and comments. Mark over another player's land and you take it from them. Play against everyone at once (Global) or in an ecosystem with only the players you pick; each ecosystem crowns a winner every week. A Stats screen shows your records, every capture, your weekly wins and the landmarks you've claimed. The app turns the geometry behind surveying and land parcels (circles, smallest enclosing circles, polygon area and perimeter, polygon clipping, point-in-polygon tests) into a game.
@@ -39,7 +41,7 @@ All constants are named at the top of the script with their units.
 **Projection.** Convert latitude/longitude to flat feet east (x) and north (y) of the starting point, so distances and areas are correct at city scale:
 `y = (lat − start lat) × 362,664 ft/°`, `x = (lng − start lng) × 365,223 ft/° × cos(start latitude)`.
 
-*Proposed 2026-12-07 by Charlie Wilson, waiting for Caleb Chandler's agreement: scent circles, merging, the olfactory bowl, scent fade, ecosystems and weekly challenges replace the hull and the hull-based capture rule. Removed rules, for the record: the convex hull (3 marks needed for any land) and "claimed land = hull growth plus the part of the hull within 600 ft of the new mark".*
+*Proposed 2026-12-07 by Charlie Wilson and agreed by Caleb Chandler on 2026-12-07: scent circles, merging, the olfactory bowl, scent fade, ecosystems and weekly challenges replace the hull and the hull-based capture rule. Removed rules, for the record: the convex hull (3 marks needed for any land) and "claimed land = hull growth plus the part of the hull within 600 ft of the new mark".*
 
 **Scent circle.** Each active mark gives off a scent circle of radius 1,000 ft (`SCENT_RADIUS_FT`), which is 72.0 acres on its own. One mark is enough to hold land. Every circle is drawn and measured as a regular 64-sided polygon (`CIRCLE_SIDES`) with its corners on the circle, so its area is 0.16% less than a true circle's.
 
@@ -49,7 +51,7 @@ All constants are named at the top of the script with their units.
 3. If the merged radius is at most 2,640 ft (half a mile, `MERGE_CAP_FT`; 502.7 acres), the merge happens. If not, try merging with each touched circle alone and take the smallest result that fits the cap. If none fits, the new circle stays separate. Separate circles can still touch and overlap.
 4. If the merged circle now touches more circles, repeat from step 1.
 
-Merging rewards keeping your marks together, and the cap stops a line of marks from snowballing into one giant circle: three marks 2,000 ft apart in a line give one 2,000 ft circle plus a separate 1,000 ft circle (360.0 acres), not one 3,000 ft circle.
+Merging rewards keeping your marks together, and the cap stops a line of marks from snowballing into one giant circle: three marks 2,000 ft apart in a line give one 2,000 ft circle plus a separate 1,000 ft circle (360.1 acres), not one 3,000 ft circle.
 
 **Olfactory bowl bonus.** The land a player's circles cover is the union of their circles. If that union fully surrounds an area (a hole in the union) of at least 1.0 acre (`BOWL_MIN_ACRES`), the player has a scent ring around it, and the hole is added to their land unless it is contested. A hole is contested when any other board member has an active mark inside it. A contested hole stays outside the player's land. Bowls are checked only when the player marks (see Capture), so if the blocking mark fades or is removed, the bowl fills at the player's next mark.
 
@@ -157,7 +159,7 @@ Start each case with `blankGame()`. Areas are for 64-sided circles, as the app d
 | S2 | you: (0,0), (3000,0) | circles don't touch (3,000 ft > 2,000 ft): two circles, 144.0 acres, 2 pieces |
 | S3 | you: (0,0), (2000,0) | circles just touch: one merged circle centered at (1000,0), radius 2,000 ft, 288.0 acres; "Your scent circles merged." |
 | S4 | you: (0,0), (1000,0) | overlapping: one merged circle, radius 1,500 ft, 162.0 acres |
-| S5 | you: (0,0), (2000,0), (4000,0) | merging the third would make a 3,000 ft radius, over the 2,640 ft cap: the 2,000 ft circle plus a separate 1,000 ft circle touching it, 360.0 acres, 2 pieces |
+| S5 | you: (0,0), (2000,0), (4000,0) | merging the third would make a 3,000 ft radius, over the 2,640 ft cap: the 2,000 ft circle plus a separate 1,000 ft circle touching it, 360.1 acres, 2 pieces |
 | S6 | you: (0,0), (0,1000), (1000,0), (200,200), (1000,1000) | all five merge into one circle of radius 1,707 ft around (500,500): 209.8 acres after the 3rd mark, still 209.8 after the 4th and 5th |
 | S7 | you: (0,0) three times | one circle, 72.0 acres, no crash |
 | S8 | you: (0,0), (2000,0), then remove (2000,0) | back to one circle, 72.0 acres |
@@ -225,7 +227,7 @@ Run in order after `blankGame()`.
 Run in order after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
-| L1 | `addLandmarkFeet('Test Rock', 700, 300)`; you: (0,0), (1000,0), (1000,1000) | "Landmark unlocked: Test Rock!"; Stats: 1 of 1 unlocked, held now |
+| L1 | `addLandmarkFeet('Test Rock', 700, 300)`; you: (0,0), (1000,0), (1000,1000) | the first mark's circle already reaches Test Rock (762 ft away): "Landmark unlocked: Test Rock!" after the first mark; Stats: 1 of 1 unlocked, held now |
 | L2 | jake: (0,0), (1000,0), (1000,1000), (0,1000) | Jake's merged circle covers Test Rock: still unlocked, but not held now |
 | L3 | new game (Reset) | exactly 8 landmarks, all names different, all within 1 mile of the start |
 | L4 | a landmark inside a hole in your territory | not held |
@@ -302,6 +304,13 @@ Run after `blankGame()`.
 - X11: 200 marks in one cluster (all trying to merge) → each new mark appears in under 1 second; no circle is ever larger than 2,640 ft in radius.
 - X9: 8 random games of 200 marks among 3 players, spread over 3 weeks so marks fade, then remove one mark → no clipping errors in the console, and overlap between any two territories under 0.05 acres.
 
+### Validation results, scent circles (2026-12-07; built on branch `scent-circles` from Charlie Wilson's computer, at Caleb Chandler's request)
+- **Automated, 52 checks passed.** They run the app's real code in Node against the known answers: S1–S8, B1, B2, K1–K6, P1–P6, F1, L1–L4, N1, WK1, WK3, WK4, the saved state (B1 of Behavior), X5, X6, X9 and X11.
+- **Failed, then fixed:** the first run had 3 failures. X6 was a real problem: replay after a removal took 2.2 s, over the 2 s limit, because every mark re-clipped the player's whole territory. The fix adds the new circle to the old union and skips the clipping steps when nothing but the new circle changed; replay is now about 1.9 s. S5 (the right value is 360.05 acres, shown as 360.1) and L1 (the first mark's circle already reaches Test Rock) were mistakes in the spec's expected values, corrected above.
+- **X9:** 0 clipping errors in 8 random games of 200 marks; overlaps up to 0.002 acres. **X5:** slowest mark about 50 ms. **X11:** 200 marks in one cluster, slowest mark about 10 ms, no circle over 2,640 ft.
+- **In a browser engine (Edge, 1280 × 900):** a 14-mark ring closes into one bowl on the map; Stats, Ecosystems (week countdown and last week's winner) and Feed (weekly winner, bowl, captures) show the expected items, with no script errors.
+- **Not yet run:** fade cases (SF1–SF5, B3–B5, WK2) and dark mode (X10), which aren't built yet; X6 on a phone, which may be over 2 s; and the hand checks on real phones listed below.
+
 ### Validation results, near-reclaim rule (2026-12-03, Caleb Chandler; approved by Charlie Wilson and merged into main)
 - **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.
 - **X9:** 0 clipping errors in 8 random games; overlaps 0.007–0.024 acres. Before rounding was added, the same test hit 4–60 errors per game, real overlaps up to 1.5 acres, and one 11-second replay.
@@ -318,7 +327,7 @@ Run after `blankGame()`.
 | Charlie Wilson (zoo2451, repo owner) | Purpose, Users, Platform and structure, Calculations (projection, scent circles and merging, olfactory bowl, area, perimeter, boards and replay, weekly challenge) | Repo setup, map and marks, scent circles and merging, olfactory bowl, area, territory names, ecosystems and weekly challenges, mark details (name, description, photo) and comments, GitHub Pages deploy |
 | Caleb Chandler (cjchand11) | Inputs, Outputs, Screens, Calculations (capture, scent fade, records, landmarks, simulated players), Out of scope, Validation plan | Capture rule and polygon clipping, scent fade, mark removal, simulated players, leaderboard, map design and dark mode, Stats screen, landmarks, location tracking, Mark your territory flow, Feed, welcome screen, phone layout, running validation and recording results |
 
-*Proposed 2026-12-07 (scent-circles branch), needs Caleb's agreement: Charlie takes scent circles, the bowl, ecosystems and weekly challenges; Caleb takes the fade and dark mode.*
+*Agreed 2026-12-07 by Charlie and Caleb: Charlie takes scent circles, the bowl, ecosystems and weekly challenges; Caleb takes the fade and dark mode.*
 *Split confirmed by Caleb on 2026-12-03. Caleb's marking-flow change also replaced the mark popup from Charlie's mark-details feature with the Mark details sheet.*
 
 **How we work together**

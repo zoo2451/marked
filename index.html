@@ -144,7 +144,7 @@
   <div class="nav">
     <button id="navFeed">Feed</button>
     <button id="navStats">Stats</button>
-    <button id="navParties">Parties</button>
+    <button id="navEco">Ecosystems</button>
   </div>
   <div class="board-list" id="leaders"></div>
   <button class="lnk" id="lnkReset">Reset game</button>
@@ -161,11 +161,13 @@ const FT_PER_DEG_LAT = 362664;          // ft per degree of latitude
 const FT_PER_DEG_LNG_EQUATOR = 365223;  // ft per degree of longitude at the equator (× cos(start latitude) elsewhere)
 const FT2_PER_ACRE = 43560;             // ft² per acre
 const FT_PER_M = 3.28084;               // ft per meter (the browser reports location accuracy in meters)
-const MIN_TERRITORY_FT2 = 1;            // ft²: hulls smaller than this (marks in a line) are not territory
-const MARKS_TO_CLAIM = 3;               // marks a player needs before they have territory
-const RECLAIM_RADIUS_FT = 600;          // ft: a new mark claims the part of its hull within this distance of it
-const RECLAIM_SIDES = 64;               // sides of the regular polygon used as the 600 ft circle
-const SNAP_FT = 0.5;                    // ft: polygon corners are rounded to this grid so clipping stays numerically stable
+const SCENT_RADIUS_FT = 1000;           // ft: radius of the scent circle around each mark (72.0 acres on its own)
+const MERGE_CAP_FT = 2640;              // ft: largest radius a merged scent circle may have (half a mile, 502.7 acres)
+const CIRCLE_SIDES = 64;                // corners of the regular polygon drawn and measured for every circle
+const BOWL_MIN_ACRES = 1;               // acres: smallest hole inside your circles that counts as an olfactory bowl
+const DAY_MS = 86400000;                // ms per day (game clock)
+const WEEK_DAYS = 7;                    // days per weekly challenge; weeks start Monday 12:00 am local time
+const SNAP_FT = 0.5;                   // ft: polygon corners are rounded to this grid so clipping stays numerically stable
 const MIN_PIECE_FT2 = 25;               // ft²: territory pieces or holes smaller than this are dropped as slivers
 const FRIEND_TICK_MS = 25000;           // ms between simulated-player marks
 const FRIEND_TARGETS_YOU = 0.4;         // probability (0–1) that a simulated mark lands near one of yours
@@ -179,7 +181,7 @@ const FEED_MAX = 100;                   // items shown in the Feed
 const LANDMARK_COUNT = 8;               // landmarks per game
 const LANDMARK_RADIUS_FT = 5280;        // ft: landmarks are placed within this distance of the start (1 mile)
 const TERRITORY_NAME_MAX = 30;          // characters
-const PARTY_NAME_MAX = 30;              // characters
+const ECO_NAME_MAX = 30;                // characters in an ecosystem's name
 const MARK_NAME_MAX = 40;               // characters
 const DESC_MAX = 280;                   // characters
 const COMMENT_MAX = 280;                // characters
@@ -218,11 +220,12 @@ const COMMENT_LINES = ['Bold choice of spot.', 'Respect.', 'I was literally just
   'Hall of fame material.', 'Saw this coming.'];
 
 // ---------- State ----------
-// state = { center, marks: [{id, player, lat, lng, t, name, desc, hasPhoto, comments: [{id, player, text, t}]}] (in the order made),
-//           parties: [{id, name, members: [ids, not 'you']}], board: 'global' | party id, territoryName,
+// state = { center, started, clockOffset, marks: [{id, player, lat, lng, t, name, desc, hasPhoto, comments: [{id, player, text, t}]}],
+//           ecosystems: [{id, name, members: [ids, not 'you'], created}], board: 'global' | ecosystem id, territoryName,
 //           landmarks: [{id, name, lat, lng}], unlocked: {landmarkId: time} }
+// Times are ms on the game clock: real time plus clockOffset (moved forward only by the advanceDays test helper).
 let state = load();
-let boards = {};            // board id -> replay result (cached until marks or parties change)
+let boards = {};            // board id -> replay result (cached until marks or ecosystems change, or a week ends)
 let friendsPaused = false;
 let sheet = { mode: null, arg: null };  // which sheet is open
 let draft = null;           // { marker } while placing a new mark
@@ -262,9 +265,15 @@ function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
-    return s && s.center && Array.isArray(s.marks) && Array.isArray(s.parties) ? s : null;
+    if (!s || !s.center || !Array.isArray(s.marks)) return null;
+    if (!s.ecosystems) s.ecosystems = (s.parties || []).map(p => ({ ...p, created: Date.now() }));   // parties were renamed ecosystems
+    delete s.parties;
+    s.started ??= Date.now();
+    s.clockOffset ??= 0;
+    return s;
   } catch { return null; }
 }
+const now = () => Date.now() + (state ? state.clockOffset : 0);   // game clock, ms
 
 // Build DOM safely: text is always inserted as text, never as HTML
 function h(tag, props = {}, ...kids) {
@@ -301,18 +310,90 @@ function ringFt(r) {
   return len;
 }
 
-// Convex hull (Andrew's monotone chain). Returns a ring of [x, y] in feet, or null if no territory.
-function hull(marks) {
-  if (marks.length < MARKS_TO_CLAIM) return null;
-  const pts = marks.map(m => toFeet(m.lat, m.lng)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower = [], upper = [];
-  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
-  for (const p of pts.slice().reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
-  const hl = lower.slice(0, -1).concat(upper.slice(0, -1));
-  return hl.length >= 3 && ringFt2(hl) >= MIN_TERRITORY_FT2 ? hl : null;
+// Smallest circle enclosing a set of points (Welzl's algorithm, incremental form). Returns [x, y, r] in feet.
+function enclosingCircle(pts) {
+  const EPS = 1e-6;   // ft: tolerance for "on the circle"
+  const inside = (c, p) => Math.hypot(p[0] - c[0], p[1] - c[1]) <= c[2] + EPS;
+  const two = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) / 2];
+  const three = (a, b, c) => {
+    const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    if (Math.abs(d) < 1e-9) return [two(a, b), two(a, c), two(b, c)].sort((p, q) => q[2] - p[2])[0];   // in a line: widest pair
+    const A = a[0] ** 2 + a[1] ** 2, B = b[0] ** 2 + b[1] ** 2, C = c[0] ** 2 + c[1] ** 2;
+    const x = (A * (b[1] - c[1]) + B * (c[1] - a[1]) + C * (a[1] - b[1])) / d;
+    const y = (A * (c[0] - b[0]) + B * (a[0] - c[0]) + C * (b[0] - a[0])) / d;
+    return [x, y, Math.hypot(a[0] - x, a[1] - y)];
+  };
+  let c = [pts[0][0], pts[0][1], 0];
+  for (let i = 1; i < pts.length; i++) {
+    if (inside(c, pts[i])) continue;
+    c = [pts[i][0], pts[i][1], 0];
+    for (let j = 0; j < i; j++) {
+      if (inside(c, pts[j])) continue;
+      c = two(pts[i], pts[j]);
+      for (let k = 0; k < j; k++) if (!inside(c, pts[k])) c = three(pts[i], pts[j], pts[k]);
+    }
+  }
+  return c;
 }
-const asMulti = hl => tidy([[[...hl, hl[0]]]]);
+
+// ---------- Scent circles ----------
+// A shape is one scent circle: { x, y, r } in feet, plus pts, the marks it covers.
+// Regular polygon with CIRCLE_SIDES corners on the circle (cached on the shape)
+function shapePoly(s) {
+  if (!s.poly) {
+    const ring = [];
+    for (let i = 0; i < CIRCLE_SIDES; i++) { const a = 2 * Math.PI * i / CIRCLE_SIDES; ring.push([s.x + s.r * Math.cos(a), s.y + s.r * Math.sin(a)]); }
+    ring.push(ring[0]);
+    s.poly = tidy([[ring]]);
+  }
+  return s.poly;
+}
+const touches = (s, t) => Math.hypot(s.x - t.x, s.y - t.y) <= s.r + t.r + 1e-6;
+// Smallest circle enclosing every base circle of the shapes: every base circle has radius SCENT_RADIUS_FT,
+// so it is the smallest circle around their marks, with SCENT_RADIUS_FT added to its radius.
+function mergedShape(list) {
+  const pts = list.flatMap(s => s.pts), [x, y, r] = enclosingCircle(pts);
+  return { x, y, r: r + SCENT_RADIUS_FT, pts };
+}
+// Merging rule: add one mark to a player's circles.
+// Returns { shapes, own (the circle now holding the mark), removed (circles merged into it), merged }.
+function addScent(shapes, pt) {
+  let cur = { x: pt[0], y: pt[1], r: SCENT_RADIUS_FT, pts: [pt] }, merged = false;
+  const removed = [];
+  shapes = shapes.slice();
+  for (;;) {
+    const touched = shapes.filter(s => touches(s, cur));                         // 1. circles the new one touches
+    if (!touched.length) break;
+    let next = mergedShape([cur, ...touched]), used = touched;                  // 2. merge with all of them at once
+    if (next.r > MERGE_CAP_FT + 1e-6) {                                          // 3. over the cap: smallest single merge that fits
+      const fits = touched.map(s => ({ s, m: mergedShape([cur, s]) })).filter(o => o.m.r <= MERGE_CAP_FT + 1e-6).sort((a, b) => a.m.r - b.m.r);
+      if (!fits.length) break;                                                   //    none fits: stay separate
+      next = fits[0].m; used = [fits[0].s];
+    }
+    shapes = shapes.filter(s => !used.includes(s));
+    removed.push(...used);
+    cur = next; merged = true;                                                   // 4. repeat with the bigger circle
+  }
+  shapes.push(cur);
+  return { shapes, own: cur, removed, merged };
+}
+
+// Olfactory bowl bonus: fill each hole of at least BOWL_MIN_ACRES in a player's union of circles,
+// unless another member of the board has a mark inside it. Returns { scent, bowlAcres, blockedBy }.
+function fillBowls(b, p, raw) {
+  let bowl = 0, blockedBy = null;
+  const scent = raw.map(poly => {
+    const keep = [poly[0]];
+    for (const hole of poly.slice(1)) {
+      const a = ringFt2(hole) / FT2_PER_ACRE;
+      const rival = a >= BOWL_MIN_ACRES ? [...b.members].find(o => o !== p && b.pts[o].some(pt => inRing(pt, hole))) : null;
+      if (a >= BOWL_MIN_ACRES && !rival) bowl += a;
+      else { keep.push(hole); if (rival) blockedBy ||= rival; }
+    }
+    return keep;
+  });
+  return { scent, bowlAcres: bowl, blockedBy };
+}
 
 // Area of a MultiPolygon in acres: outer rings minus holes
 function acres(multi) {
@@ -366,44 +447,53 @@ function clip(fn, fallback) {
 }
 
 // ---------- Boards and replay ----------
+function ecoById(id) { return state.ecosystems.find(x => x.id === id); }
 function membersOf(boardId) {
   if (boardId === 'global') return new Set(PLAYERS.map(d => d.id));
-  const p = state.parties.find(x => x.id === boardId);
-  return new Set(['you', ...(p ? p.members : [])]);
+  const e = ecoById(boardId);
+  return new Set(['you', ...(e ? e.members : [])]);
 }
+const boardName = id => id === 'global' ? 'Global' : (ecoById(id) || {}).name || '';
+const boardCreated = id => id === 'global' ? state.started : (ecoById(id) || {}).created || state.started;
 
 function newBoard(boardId) {
-  const b = { id: boardId, members: membersOf(boardId), marksBy: {}, regions: {}, boxes: {}, hulls: {},
-              captures: [], history: [], largest: 0, won: 0, lost: 0 };
-  for (const p of b.members) { b.marksBy[p] = []; b.regions[p] = []; }
+  const b = { id: boardId, members: membersOf(boardId), pts: {}, shapes: {}, raw: {}, scent: {}, bowl: {}, blocked: {}, regions: {}, boxes: {},
+              captures: [], bowls: [], history: [], weeks: [], largest: 0, won: 0, lost: 0, bowlsClosed: 0,
+              nextWeekEnd: nextWeekEnd(boardCreated(boardId)) };
+  for (const p of b.members) { b.pts[p] = []; b.shapes[p] = []; b.raw[p] = []; b.scent[p] = []; b.bowl[p] = 0; b.blocked[p] = null; b.regions[p] = []; }
   return b;
 }
 
-// Regular polygon approximating a circle of RECLAIM_RADIUS_FT around a point (feet)
-function reclaimCircle([cx, cy]) {
-  const ring = [];
-  for (let i = 0; i < RECLAIM_SIDES; i++) { const a = 2 * Math.PI * i / RECLAIM_SIDES; ring.push([cx + RECLAIM_RADIUS_FT * Math.cos(a), cy + RECLAIM_RADIUS_FT * Math.sin(a)]); }
-  ring.push(ring[0]);
-  return tidy([[ring]]);
-}
-
-// Capture rule for one mark on one board. Returns null if the player isn't on this board, else [{ id, acres }] lost by others.
-// Claimed land = the whole hull the first time; after that, the hull's growth plus the hull within 600 ft of the new mark.
+// Capture rule (last mark wins) for one mark on one board.
+// Returns null if the player isn't on this board, else { losses: [{ id, acres }], merged, bowlGain, blockedBy }.
 function stepBoard(b, m) {
   if (!b.members.has(m.player)) return null;
-  const p = m.player;
-  b.marksBy[p].push(m);
-  const hl = hull(b.marksBy[p]);
-  if (!hl) return [];
-  const newHull = asMulti(hl), oldHull = b.hulls[p];
-  b.hulls[p] = newHull;
-  let claim = newHull;
-  if (oldHull) {
-    const growth = clip(() => polygonClipping.difference(newHull, oldHull), []);
-    const near = clip(() => polygonClipping.intersection(newHull, reclaimCircle(toFeet(m.lat, m.lng))), []);
-    claim = growth.length && near.length ? clip(() => polygonClipping.union(growth, near), growth) : (growth.length ? growth : near);
-  }
-  if (!claim.length) return [];
+  const p = m.player, pt = toFeet(m.lat, m.lng);
+  b.pts[p].push(pt);
+  // 1. Scent area: the player's circles (merging rule), their union, and uncontested bowls
+  const { shapes, own, removed, merged } = addScent(b.shapes[p], pt);
+  b.shapes[p] = shapes;
+  const ownPoly = shapePoly(own);
+  // Union of the circles. If the new circle contains every circle it replaced, adding it to the old union is enough (much faster).
+  const contains = s => Math.hypot(own.x - s.x, own.y - s.y) + s.r <= own.r + 1e-6;
+  const incremental = b.raw[p].length > 0 && removed.every(contains);
+  const raw = incremental
+    ? clip(() => polygonClipping.union(b.raw[p], ownPoly), b.raw[p])
+    : clip(() => polygonClipping.union(...shapes.map(shapePoly)), b.raw[p]);
+  b.raw[p] = raw;
+  const { scent, bowlAcres, blockedBy } = fillBowls(b, p, raw);
+  const oldScent = b.scent[p];
+  b.scent[p] = scent;
+  const bowlGain = bowlAcres - b.bowl[p], newlyBlocked = blockedBy && !b.blocked[p] ? blockedBy : null;
+  // Shortcut: when the union only grew by the new circle and no bowl changed, the new scent area lies inside the new circle
+  // and the old scent area lies inside the new one, so steps 2 and 3 reduce to "claim = the new circle, keep everything".
+  const simple = incremental && Math.abs(bowlGain) < 1e-9;
+  b.bowl[p] = bowlAcres; b.blocked[p] = blockedBy;
+  // 2. Claimed land: new scent area, plus the whole circle that now holds the new mark
+  const grown = simple ? [] : oldScent.length ? clip(() => polygonClipping.difference(scent, oldScent), []) : scent;
+  const claim = grown.length ? clip(() => polygonClipping.union(grown, ownPoly), ownPoly) : ownPoly;
+  // 3. The player keeps only land still inside their scent area
+  const kept = !b.regions[p].length ? [] : simple ? b.regions[p] : clip(() => polygonClipping.intersection(b.regions[p], scent), b.regions[p]);
   const claimBox = bbox(claim), losses = [];
   for (const o of b.members) {
     if (o === p || !b.regions[o].length || !boxesOverlap(claimBox, b.boxes[o])) continue;
@@ -413,7 +503,7 @@ function stepBoard(b, m) {
     const lost = before - acres(b.regions[o]);
     if (lost > 1e-9) losses.push({ id: o, acres: lost });
   }
-  b.regions[p] = b.regions[p].length ? clip(() => polygonClipping.union(b.regions[p], claim), b.regions[p]) : claim;
+  b.regions[p] = kept.length ? clip(() => polygonClipping.union(kept, claim), claim) : claim;
   b.boxes[p] = bbox(b.regions[p]);
   for (const l of losses) {
     if (p === 'you') b.won += l.acres;
@@ -423,19 +513,52 @@ function stepBoard(b, m) {
     b.captures.push(e);
     if (p === 'you' || l.id === 'you') b.history.push(e);
   }
+  if (bowlGain >= MIN_ANNOUNCE_ACRES) {
+    b.bowls.push({ t: m.t, player: p, acres: bowlGain, markId: m.id });
+    if (p === 'you') b.bowlsClosed++;
+  }
   if (p === 'you') b.largest = Math.max(b.largest, acres(b.regions.you));
-  return losses;
+  return { losses, merged, bowlGain, blockedBy: newlyBlocked };
 }
 
+// ---------- Weekly challenge ----------
+// First Monday 12:00 am (local time) strictly after time t
+function nextWeekEnd(t) {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+  return d.getTime();
+}
+function addWeek(t) { const d = new Date(t); d.setDate(d.getDate() + WEEK_DAYS); return d.getTime(); }
+// "Dec 7": the Monday the week started
+function weekLabel(end) { const d = new Date(end); d.setDate(d.getDate() - WEEK_DAYS); return d.toLocaleDateString([], { month: 'short', day: 'numeric' }); }
+// Close every week that ends at or before time t. The winner holds the most acres when the week ends; ties share it.
+function closeWeeks(b, t) {
+  const done = [];
+  while (b.nextWeekEnd <= t) {
+    const end = b.nextWeekEnd, rows = [...b.members].map(id => ({ id, a: acres(b.regions[id]) }));
+    const best = Math.max(...rows.map(r => r.a));
+    if (best >= MIN_ANNOUNCE_ACRES) {
+      const w = { end, winners: rows.filter(r => Math.round(r.a * 10) === Math.round(best * 10)).map(r => r.id), acres: best };
+      b.weeks.push(w); done.push(w);
+    }
+    b.nextWeekEnd = addWeek(end);
+  }
+  return done;
+}
+
+// Marks in time order (ties keep the order they were saved)
+const marksInTimeOrder = () => state.marks.map((m, i) => [m, i]).sort((x, y) => x[0].t - y[0].t || x[1] - y[1]).map(x => x[0]);
 function rebuild(boardId) {
   const b = newBoard(boardId);
-  for (const m of state.marks) stepBoard(b, m);
+  for (const m of marksInTimeOrder()) { closeWeeks(b, m.t); stepBoard(b, m); }
+  closeWeeks(b, now());
   return boards[boardId] = b;
 }
 function rebuildAll() {
   boards = {};
   rebuild('global');
-  for (const p of state.parties) rebuild(p.id);
+  for (const e of state.ecosystems) rebuild(e.id);
 }
 const board = () => boards[state.board] || boards.global;
 
@@ -444,7 +567,7 @@ function checkLandmarks() {
   const region = boards.global.regions.you, got = [];
   for (const lm of state.landmarks) {
     if (state.unlocked[lm.id] || !region.length) continue;
-    if (inMulti(toFeet(lm.lat, lm.lng), region)) { state.unlocked[lm.id] = Date.now(); got.push(lm.name); }
+    if (inMulti(toFeet(lm.lat, lm.lng), region)) { state.unlocked[lm.id] = now(); got.push(lm.name); }
   }
   return got;
 }
@@ -452,19 +575,45 @@ function heldNow(lm) { return inMulti(toFeet(lm.lat, lm.lng), boards.global.regi
 
 // ---------- Actions ----------
 function addMark(player, lat, lng, extra = {}) {
-  const m = { id: extra.id || uid(), player, lat, lng, t: extra.t || Date.now(), name: extra.name || '', desc: extra.desc || '',
+  const m = { id: extra.id || uid(), player, lat, lng, t: extra.t ?? now(), name: extra.name || '', desc: extra.desc || '',
               hasPhoto: false, comments: [] };
+  const latest = state.marks.reduce((t, x) => Math.max(t, x.t), -Infinity);
   state.marks.push(m);
-  let losses = null;
-  for (const id of Object.keys(boards)) { const l = stepBoard(boards[id], m); if (id === board().id) losses = l; }
+  let info = null;
+  if (m.t < latest) { rebuildAll(); info = { losses: [], merged: false, bowlGain: 0, blockedBy: null }; }   // made earlier than other marks: replay
+  else for (const id of Object.keys(boards)) { closeWeeks(boards[id], m.t); const r = stepBoard(boards[id], m); if (id === board().id) info = r; }
   const unlocked = player === 'you' ? checkLandmarks() : [];
   save(); render();
-  announce(m, losses, unlocked);
+  announce(m, info, unlocked);
   return m;
 }
 
 // Console helpers for validation
-function addMarkFeet(player, eastFt, northFt) { const [lat, lng] = toLatLng([eastFt, northFt]); return addMark(player, lat, lng); }
+function addMarkFeet(player, eastFt, northFt, daysAgo = 0) {
+  const [lat, lng] = toLatLng([eastFt, northFt]);
+  return addMark(player, lat, lng, { t: now() - daysAgo * DAY_MS });
+}
+// Move the game clock forward n days, closing any weeks that end on the way
+function advanceDays(n) {
+  state.clockOffset += n * DAY_MS;
+  save();
+  return tickClock() || `Game clock moved ${n} days forward`;
+}
+function resetClock() { state.clockOffset = 0; rebuildAll(); save(); render(); return 'Game clock back to real time'; }
+// Close weeks that have ended on every board; announce them. Runs every minute and after advanceDays.
+function tickClock() {
+  if (!state) return '';
+  const t = now(), msgs = [];
+  for (const b of Object.values(boards)) {
+    for (const w of closeWeeks(b, t)) {
+      const names = w.winners.map(id => id === 'you' ? 'You' : DEF[id].name).join(' and ');
+      if (w.winners.includes('you')) msgs.unshift(`${names} won the week of ${weekLabel(w.end)} in ${boardName(b.id)} with ${w.acres.toFixed(1)} acres!`);
+      else if (b.id === state.board) msgs.push(`${names} won the week of ${weekLabel(w.end)} in ${boardName(b.id)}.`);
+    }
+  }
+  if (msgs.length) { toast(msgs[0]); render(); }
+  return msgs.join(' ');
+}
 function addLandmarkFeet(name, eastFt, northFt) {
   const [lat, lng] = toLatLng([eastFt, northFt]);
   state.landmarks.push({ id: uid(), name, lat, lng });
@@ -484,7 +633,7 @@ function removeMark(markId) {
 function addComment(m, player, text) {
   text = text.trim().slice(0, COMMENT_MAX);
   if (!text) return null;
-  const c = { id: uid(), player, text, t: Date.now() };
+  const c = { id: uid(), player, text, t: now() };
   m.comments.push(c);
   save(); syncMarkers(); refreshComments(m.id);
   if (sheet.mode === 'feed') renderSheet();
@@ -503,19 +652,19 @@ function simulateComment() {
   return c.text;
 }
 
-function announce(m, losses, unlocked) {
+function announce(m, info, unlocked) {
   if (unlocked.length) return toast(`Landmark unlocked: ${unlocked.join(', ')}!`);
-  if (losses === null) return;   // that player isn't on the board you're looking at
-  const big = losses.filter(l => l.acres >= MIN_ANNOUNCE_ACRES);
+  if (info === null) return;   // that player isn't on the board you're looking at
+  const big = info.losses.filter(l => l.acres >= MIN_ANNOUNCE_ACRES);
   if (m.player === 'you') {
-    const n = state.marks.filter(x => x.player === 'you').length;
-    if (n < MARKS_TO_CLAIM) toast(`Marked. ${MARKS_TO_CLAIM - n} more to claim land.`);
-    else if (!board().regions.you.length) toast('Your marks are in a line. Mark somewhere off the line to claim land.');
+    if (info.bowlGain >= MIN_ANNOUNCE_ACRES) toast(`Olfactory bowl closed: +${info.bowlGain.toFixed(1)} acres!`);
+    else if (info.blockedBy) toast(`Bowl blocked: ${DEF[info.blockedBy].name} has a mark inside.`);
     else if (big.length) toast(`You took ${big.map(l => `${l.acres.toFixed(1)} acres from ${DEF[l.id].name}`).join(' and ')}.`);
-    else toast(n === MARKS_TO_CLAIM ? 'Land claimed.' : 'Marked. Territory updated.');
+    else toast(info.merged ? 'Your scent circles merged.' : 'Marked.');
   } else {
-    const fromYou = big.find(l => l.id === 'you');
-    toast(fromYou ? `${DEF[m.player].name} took ${fromYou.acres.toFixed(1)} acres from you.` : `${DEF[m.player].name} marked new ground.`);
+    const fromYou = big.find(l => l.id === 'you'), who = DEF[m.player].name;
+    toast(fromYou ? `${who} took ${fromYou.acres.toFixed(1)} acres from you.`
+      : info.bowlGain >= MIN_ANNOUNCE_ACRES ? `${who} closed an olfactory bowl.` : `${who} marked new ground.`);
   }
 }
 
@@ -537,20 +686,20 @@ function friendTick() {
   if (Math.random() < COMMENT_CHANCE) setTimeout(simulateComment, 3500);
 }
 
-// ---------- Parties ----------
-function createParty(name, members) {
-  name = name.trim().slice(0, PARTY_NAME_MAX);
-  if (!name) return 'Give the party a name.';
+// ---------- Ecosystems ----------
+function createEcosystem(name, members) {
+  name = name.trim().slice(0, ECO_NAME_MAX);
+  if (!name) return 'Give the ecosystem a name.';
   if (!members.length) return 'Pick at least one other player.';
-  const p = { id: uid(), name, members };
-  state.parties.push(p);
-  rebuild(p.id);
-  state.board = p.id;
+  const e = { id: uid(), name, members, created: now() };
+  state.ecosystems.push(e);
+  rebuild(e.id);
+  state.board = e.id;
   save(); render();
   return null;
 }
-function deleteParty(id) {
-  state.parties = state.parties.filter(p => p.id !== id);
+function deleteEcosystem(id) {
+  state.ecosystems = state.ecosystems.filter(p => p.id !== id);
   delete boards[id];
   if (state.board === id) state.board = 'global';
   save(); render();
@@ -572,6 +721,8 @@ function feedItems() {
   });
   const index = new Map(state.marks.map((m, i) => [m.id, i]));
   for (const e of b.captures) items.push({ t: e.t, seq: index.get(e.markId) ?? -1, o: 1, kind: 'capture', e, m: markById(e.markId) });
+  for (const e of b.bowls) items.push({ t: e.t, seq: index.get(e.markId) ?? -1, o: 1.5, kind: 'bowl', e, m: markById(e.markId) });
+  for (const w of b.weeks) items.push({ t: w.end, seq: Infinity, o: 4, kind: 'week', w });
   if (b.id === 'global') for (const lm of state.landmarks) if (state.unlocked[lm.id]) items.push({ t: state.unlocked[lm.id], seq: Infinity, o: 3, kind: 'landmark', lm });
   items.sort((x, y) => y.t - x.t || y.seq - x.seq || y.o - x.o);
   return items.slice(0, FEED_MAX);
@@ -584,12 +735,14 @@ function feedText(it) {
     case 'comment': return `${who(it.c.player)} commented on ${it.m.player === 'you' ? 'your' : who(it.m.player) + "'s"} mark ${spot(it.m)}: "${it.c.text}"`;
     case 'capture': return `${who(it.e.to)} took ${it.e.acres.toFixed(1)} acres from ${it.e.from === 'you' ? 'you' : who(it.e.from)}`;
     case 'landmark': return `You unlocked ${it.lm.name}`;
+    case 'bowl': return `${it.e.player === 'you' ? 'You' : who(it.e.player)} closed an olfactory bowl: +${it.e.acres.toFixed(1)} acres`;
+    case 'week': return `Week of ${weekLabel(it.w.end)}: ${it.w.winners.map(id => id === 'you' ? 'You' : who(id)).join(' and ')} won with ${it.w.acres.toFixed(1)} acres`;
   }
 }
 
 // ---------- New game / test helpers ----------
 function newState(center, seed = true) {
-  state = { center, marks: [], parties: [], board: 'global', territoryName: '', landmarks: [], unlocked: {} };
+  state = { center, started: Date.now(), clockOffset: 0, marks: [], ecosystems: [], board: 'global', territoryName: '', landmarks: [], unlocked: {} };
   if (seed) {
     let t = Date.now() - 72 * 3600e3;
     BOTS.forEach((d, i) => {
@@ -628,10 +781,10 @@ function blankGame() {
   closeSheet(true); save(); render();
   return 'Empty map, simulated players paused';
 }
-// Console helper: acres for a player on a board ('global' or a party name)
-function boardAcres(player, boardName = 'global') {
-  const p = state.parties.find(x => x.name === boardName);
-  return +acres(boards[p ? p.id : 'global'].regions[player] || []).toFixed(1);
+// Console helper: acres for a player on a board ('global' or an ecosystem's name)
+function boardAcres(player, name = 'global') {
+  const e = state.ecosystems.find(x => x.name === name);
+  return +acres(boards[e ? e.id : 'global'].regions[player] || []).toFixed(1);
 }
 
 // ---------- Photos (IndexedDB) ----------
@@ -783,7 +936,7 @@ const field = (label, input, extra) => [h('label', { class: 'f' }, label, extra 
 
 function renderSheet() {
   const el = $('sheet');
-  const views = { welcome: welcomeView, rename: renameView, draft: draftView, mark: markView, feed: feedView, stats: statsView, parties: partiesView };
+  const views = { welcome: welcomeView, rename: renameView, draft: draftView, mark: markView, feed: feedView, stats: statsView, ecosystems: ecosystemsView };
   if (!sheet.mode) return;
   el.replaceChildren(...views[sheet.mode](sheet.arg).filter(k => k != null && k !== false));
   boardSig = ''; renderBoardSelects();
@@ -800,7 +953,7 @@ function welcomeView() {
   };
   return [
     sheetHeader('Animal Kingdom', false, false),
-    h('p', { class: 'hint' }, 'Every time you go, mark the spot. Three marks claim a territory, and marking over a friend\'s land takes it from them.'),
+    h('p', { class: 'hint' }, 'Every time you go, mark the spot. Each mark leaves a 1,000 ft scent circle; circles that touch merge, a closed ring claims everything inside, and marking over a friend\'s land takes it from them.'),
     ...field('Name your territory', name),
     btn,
     h('p', { class: 'hint' }, 'Start asks for your location so the map can follow you. Everything stays on this device.'),
@@ -909,7 +1062,8 @@ function feedView() {
   return [
     sheetHeader('Feed', true),
     ...(items.length ? items.map(it => {
-      const color = DEF[it.kind === 'capture' ? it.e.to : it.kind === 'comment' ? it.c.player : it.kind === 'landmark' ? 'you' : it.m.player].color;
+      const color = DEF[it.kind === 'capture' ? it.e.to : it.kind === 'comment' ? it.c.player : it.kind === 'landmark' ? 'you'
+        : it.kind === 'week' ? it.w.winners[0] : it.m.player].color;
       const thumb = it.kind === 'mark' && it.m.hasPhoto ? h('img', { class: 'thumb', alt: '' }) : null;
       if (thumb) loadPhoto(it.m.id, url => { thumb.src = url; });
       const go = () => {
@@ -934,6 +1088,9 @@ function statsView() {
   const b = boards.global, you = b.regions.you;   // Stats are personal and always for Global
   const kv = (k, v) => h('div', { class: 'kv' }, h('span', {}, k), h('b', {}, v));
   const unlockedCount = state.landmarks.filter(lm => state.unlocked[lm.id]).length;
+  // Weekly wins from every board, newest first
+  const wins = Object.values(boards).flatMap(bd => bd.weeks.filter(w => w.winners.includes('you')).map(w => ({ ...w, board: boardName(bd.id) })))
+    .sort((x, y) => y.end - x.end);
   return [
     sheetHeader('Your stats', false),
     h('h3', {}, 'Records'),
@@ -944,6 +1101,10 @@ function statsView() {
     kv('Acres won', fmtAcres(b.won)),
     kv('Acres lost', fmtAcres(b.lost)),
     kv('Your marks', String(state.marks.filter(m => m.player === 'you').length)),
+    kv('Bowls closed', String(b.bowlsClosed)),
+    h('h3', {}, `Weekly wins · ${wins.length}`),
+    ...(wins.length ? wins.map(w => h('div', { class: 'item' }, `Week of ${weekLabel(w.end)} · ${w.board}`, h('span', { class: 'when' }, fmtAcres(w.acres) + (w.winners.length > 1 ? ' · shared' : ''))))
+      : [h('div', { class: 'item muted' }, 'No weekly wins yet. Hold the most land on a board when the week ends (Sunday at midnight).')]),
     h('h3', {}, 'Capture history'),
     ...(b.history.length ? b.history.slice().reverse().map(e => h('div', { class: 'item' },
       e.to === 'you' ? `You took ${e.acres.toFixed(1)} acres from ${DEF[e.from].name}` : `${DEF[e.to].name} took ${e.acres.toFixed(1)} acres from you`,
@@ -958,33 +1119,42 @@ function statsView() {
   ];
 }
 
-function partiesView() {
-  const name = h('input', { type: 'text', maxLength: PARTY_NAME_MAX, placeholder: 'Party name' });
+// "Week ends in 3 d 4 h · Last week: Maria (412.3 acres)"
+function weekLine(b) {
+  const left = Math.max(0, b.nextWeekEnd - now()), d = Math.floor(left / DAY_MS), hr = Math.floor((left % DAY_MS) / 3600e3);
+  const last = b.weeks.at(-1);
+  return `Week ends in ${d} d ${hr} h` + (last ? ` · Last week: ${last.winners.map(id => id === 'you' ? 'You' : DEF[id].name).join(' and ')} (${fmtAcres(last.acres)})` : '');
+}
+
+function ecosystemsView() {
+  const name = h('input', { type: 'text', maxLength: ECO_NAME_MAX, placeholder: 'Ecosystem name' });
   const checks = BOTS.map(d => h('input', { type: 'checkbox', value: d.id }));
   const msg = h('div', { class: 'msg' });
   const create = () => {
-    const err = createParty(name.value, checks.filter(c => c.checked).map(c => c.value));
-    if (err) msg.textContent = err; else { closeSheet(); toast(`Party created. You're now viewing ${board().id === 'global' ? 'Global' : state.parties.at(-1).name}.`); }
+    const err = createEcosystem(name.value, checks.filter(c => c.checked).map(c => c.value));
+    if (err) msg.textContent = err; else { closeSheet(); toast(`Ecosystem created. You're now viewing ${boardName(state.board)}.`); }
   };
   return [
-    sheetHeader('Parties', false),
-    h('p', { class: 'hint' }, 'Play against only the people you pick. Your marks count everywhere; land is separate on each board.'),
+    sheetHeader('Ecosystems', false),
+    h('p', { class: 'hint' }, 'Compete with only the players you pick. Your marks count everywhere; land is separate in each ecosystem. Whoever holds the most land when the week ends (Sunday at midnight) wins the week.'),
     h('div', { class: 'item' },
       h('div', { class: 'top' }, h('b', {}, 'Global · everyone'), h('button', { class: 'btn ghost', onclick: () => { setBoard('global'); closeSheet(); } }, 'Open')),
+      h('span', { class: 'when' }, weekLine(boards.global)),
       ...leaderRows(boards.global)),
-    h('h3', {}, 'Your parties'),
-    ...(state.parties.length ? state.parties.map(p => h('div', { class: 'item' },
+    h('h3', {}, 'Your ecosystems'),
+    ...(state.ecosystems.length ? state.ecosystems.map(p => h('div', { class: 'item' },
       h('div', { class: 'top' },
         h('div', { style: 'min-width:0' }, h('b', {}, p.name), h('span', { class: 'when' }, ['You', ...p.members.map(id => DEF[id].name)].join(', '))),
         h('div', { class: 'top' },
           h('button', { class: 'btn ghost', onclick: () => { setBoard(p.id); closeSheet(); } }, 'Open'),
-          h('button', { class: 'lnk red', onclick: () => { if (confirm(`Delete the party "${p.name}"?`)) { deleteParty(p.id); renderSheet(); } } }, 'Delete'))),
+          h('button', { class: 'lnk red', onclick: () => { if (confirm(`Delete the ecosystem "${p.name}"?`)) { deleteEcosystem(p.id); renderSheet(); } } }, 'Delete'))),
+      h('span', { class: 'when' }, weekLine(boards[p.id])),
       ...leaderRows(boards[p.id])))
-      : [h('div', { class: 'item muted' }, 'No parties yet.')]),
-    h('h3', {}, 'New party'),
+      : [h('div', { class: 'item muted' }, 'No ecosystems yet.')]),
+    h('h3', {}, 'New ecosystem'),
     name,
     h('div', { class: 'checks' }, ...BOTS.map((d, i) => h('label', {}, checks[i], d.name))),
-    h('button', { class: 'btn', onclick: create }, 'Create party'),
+    h('button', { class: 'btn', onclick: create }, 'Create ecosystem'),
     msg,
   ];
 }
@@ -1021,11 +1191,11 @@ function syncMarkers() {
 let boardSig = '';
 function renderBoardSelects() {
   if (!state) return;
-  const sig = state.board + '|' + state.parties.map(p => p.id + p.name).join(',');
+  const sig = state.board + '|' + state.ecosystems.map(p => p.id + p.name).join(',');
   if (sig === boardSig) return;
   boardSig = sig;
   for (const sel of document.querySelectorAll('select.board')) {
-    sel.replaceChildren(h('option', { value: 'global' }, 'Global'), ...state.parties.map(p => h('option', { value: p.id }, p.name)));
+    sel.replaceChildren(h('option', { value: 'global' }, 'Global'), ...state.ecosystems.map(p => h('option', { value: p.id }, p.name)));
     sel.value = state.board;
   }
 }
@@ -1054,12 +1224,10 @@ function render() {
   $('tnText').textContent = territoryName('you');
   const n = state.marks.filter(m => m.player === 'you').length;
   $('acres').textContent = acres(b.regions.you).toFixed(1);
-  $('sub').textContent = n < MARKS_TO_CLAIM
-    ? `${n} mark${n === 1 ? '' : 's'} · ${MARKS_TO_CLAIM - n} more to claim land`
-    : `${n} marks · ${b.won.toFixed(1)} acres taken`;
+  $('sub').textContent = `${n} mark${n === 1 ? '' : 's'} · ${b.won.toFixed(1)} acres taken`;
   $('leaders').replaceChildren(...leaderRows(b));
   renderLoc();
-  if (sheet.mode === 'stats' || sheet.mode === 'feed') renderSheet();
+  if (sheet.mode === 'stats' || sheet.mode === 'feed' || sheet.mode === 'ecosystems') renderSheet();
 }
 
 let toastTimer;
@@ -1075,9 +1243,9 @@ $('boardSel').onchange = e => setBoard(e.target.value);
 $('tnEdit').onclick = () => openSheet('rename');
 $('navFeed').onclick = () => openSheet('feed');
 $('navStats').onclick = () => openSheet('stats');
-$('navParties').onclick = () => openSheet('parties');
+$('navEco').onclick = () => openSheet('ecosystems');
 $('lnkReset').onclick = () => {
-  if (!confirm('Erase all marks, photos and parties and start over?')) return;
+  if (!confirm('Erase all marks, photos and ecosystems and start over?')) return;
   localStorage.removeItem(STORE_KEY);
   photoClear().catch(() => {});
   cancelDraft(); closeSheet(true);
@@ -1093,6 +1261,7 @@ function init() {
 
 init();
 setInterval(friendTick, FRIEND_TICK_MS);
+setInterval(tickClock, 60000);   // close weeks that have ended (checked once a minute)
 </script>
 </body>
 </html>
