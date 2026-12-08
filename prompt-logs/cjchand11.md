@@ -106,3 +106,16 @@
 
 **Summary of response:** Added a "Roadmap: making it a real app" section to README.md (before Outside resources) with the four phases (real friends with a PWA and shared database, server-side rules, fair play, app stores), the risks, and rough costs.
 **Files changed:** README.md, prompt-logs/cjchand11.md
+
+## 2026-12-08 10:09 (local time)
+*(Typed by Caleb Chandler on Charlie Wilson's computer.)*
+
+**Prompt:**
+> Perfect. How did we do according to these rubrics?
+>
+> [Pasted content: the BYU CCE 270 course page "Part 1: Design" (choosing a problem, setting up the team repository, the AGENTS.md prompt-logging rules, writing the spec, design review, validation plan, team workflow, and the turning in/rubric section)]
+
+*(Note: the pasted course page is the same "Part 1: Design" page logged in full in prompt-logs/zoo2451.md on 2026-12-03; the user's own words are reproduced verbatim.)*
+
+**Summary of response:** Checked the repo and both prompt logs against the Part 1 rubric. Spec sections, validation plan and platform/team workflow are strong. The weak spot is the design review: neither log shows the agent being asked to review the spec, which Charlie's agent had flagged on Dec 3. Also, index.html existed before the spec was committed, and Caleb has few spec commits. Estimated about 22–26 of 30 and suggested running a logged design review of the scent-circles spec now, from Caleb's own computer.
+**Files changed:** prompt-logs/cjchand11.md
