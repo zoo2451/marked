@@ -425,3 +425,9 @@
 
 **Summary of response:** Pulled the latest main (already up to date) and checked that the local branch matches origin/main with a clean worktree.
 **Files changed:** prompt-logs/cjchand11.md
+## 2026-12-08 13:37 (local time)
+**Prompt:**
+> on the Stats section, add a section called "Similar to", which shows a landmark, territory, or country of similar size. For example if someone has 100 acres, it would say Similar to the Vatican City (109 acres)
+
+**Summary of response:** Reviewed the existing Stats implementation and spec. Asked for the required team notification and confirmed whether to use a curated list of places matched by closest acreage before implementing.
+**Files changed:** prompt-logs/cjchand11.md
