@@ -316,7 +316,8 @@ Run after `blankGame()`.
 - **X9:** 8 random games of 200 marks among 3 players over 3 weeks; 0 clipping warnings, maximum overlap 0.002 acres, and the slowest removal replay was 560 ms.
 - **X11:** 200 clustered marks, slowest mark 2.5 ms, largest merged radius 2,577 ft (below the 2,640 ft cap).
 - **X10:** all 7 sheets used the dark background; representative text/background pairs, including button hover, had a minimum contrast of 4.82:1. Map labels were readable in a 390 × 844 phone-frame screenshot.
-- **Still to check:** X6 on a real phone and the hand checks on real phones listed below.
+- **iPhone Safari report (2026-12-08):** Caleb reports that the live app seemed to work as expected on iPhone Safari. The specific cases were not itemized and no X6 timing was measured, so this is a general smoke-test report, not a recorded pass for every phone case.
+- **Still to check:** X6 timing on a real phone, Android Chrome, and itemized results for the hand checks on real phones listed below.
 
 ### Validation results, near-reclaim rule (2026-12-03, Caleb Chandler; approved by Charlie Wilson and merged into main)
 - **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.

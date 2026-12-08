@@ -407,3 +407,9 @@
 
 **Summary of response:** Updated the spec's stale branch status to say the implementation is merged into `main`, without changing its Calculations section; the real-device checks remain outstanding.
 **Files changed:** spec.md, prompt-logs/cjchand11.md
+## 2026-12-08 11:34 (local time)
+**Prompt:**
+> I've tested it on iphone safari and everything seems to work fine
+
+**Summary of response:** Recorded Caleb's positive iPhone Safari report as a general smoke test, while noting that individual cases and X6 timing were not itemized and Android remains untested.
+**Files changed:** spec.md, prompt-logs/cjchand11.md
