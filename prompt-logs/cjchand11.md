@@ -97,3 +97,12 @@
 
 **Summary of response:** Explained the path from the class project to a real app in phases: a backend with accounts and shared game state (real multiplayer instead of simulated players), moving the capture replay to the server, location checks against cheating, a phone app (a PWA first, then Capacitor for the app stores), moderation and privacy for photos, comments and location, the legal and app-store risks of the theme, and rough costs. No code changes.
 **Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-07 19:33 (local time)
+*(Typed by Caleb Chandler on Charlie Wilson's computer.)*
+
+**Prompt:**
+> add the roadmap slide to the README
+
+**Summary of response:** Added a "Roadmap: making it a real app" section to README.md (before Outside resources) with the four phases (real friends with a PWA and shared database, server-side rules, fair play, app stores), the risks, and rough costs.
+**Files changed:** README.md, prompt-logs/cjchand11.md

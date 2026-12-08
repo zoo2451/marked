@@ -69,6 +69,21 @@ Other helpers: `addMarkFeet(player, east, north, daysAgo)`, `advanceDays(n)` and
 - Checked in a 390 × 844 phone frame in Edge: the pin stays visible above the sheet, map taps add no marks, and the dots stay on their spots at every zoom.
 - Still to check by hand on real phones: GPS tracking, the full marking flow, photos, and the iPhone and Android layout. The list is in spec.md.
 
+## Roadmap: making it a real app
+
+Today every other player is simulated and the whole game lives in one browser. Turning it into a real app is mostly about making it shared:
+
+| Phase | What changes | Why |
+|---|---|---|
+| 1. Play it with real friends | Installable web app (PWA); accounts and a shared database (e.g. Supabase); invite friends to ecosystems by link; photos in cloud storage | Find out whether it's fun with real people, while keeping the current code |
+| 2. One source of truth | Move the capture replay (`stepBoard`, `addScent`, `fillBowls`) to the server, storing each board's state instead of replaying from the start; fades and week endings run on a server timer; push notifications ("Jake took 12.8 acres from you") | With real players, one server has to decide who owns what, and a city's worth of marks is far more than our 200-mark tests |
+| 3. Fair play | Marks only at your real GPS position, with an accuracy limit; limits on how often you can mark; checks for fake-GPS apps and impossible jumps | Right now you can drag the pin anywhere |
+| 4. App stores | Reporting, blocking and moderation for photos and comments; a privacy policy; friends-only marks by default; 17+ rating; wrap the web app with Capacitor for the App Store and Google Play | The stores require moderation and a privacy policy, and marks reveal where people go |
+
+**Risks to plan for:** location data is sensitive (marks show someone's routine); app reviewers may reject the theme, and public urination is illegal in most places, so the real version would present marks as a joke ("drop a scent mark wherever you go"); OpenStreetMap's free tile server isn't for heavy app traffic, so a real app needs a paid tile provider once it grows.
+
+**Rough costs:** Apple developer account $99/year, Google Play $25 once, hosting free to about $25/month for a small group of players.
+
 ## Outside resources
 
 - [Leaflet 1.9.4](https://leafletjs.com/) for the map, loaded from unpkg.
