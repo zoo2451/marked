@@ -105,4 +105,6 @@ Today every other player is simulated and the whole game lives in one browser. T
 - Wrote this README and took the screenshots.
 
 ### Caleb Chandler (cjchand11)
-*To be written by Caleb.*
+- Implemented the last-mark-wins capture rule, polygon clipping, mark removal and replay, and scent fade.
+- Built dark mode, the personal Stats screen, Feed, landmarks, location tracking, the welcome and marking flows, and the phone-first layout.
+- Wrote the Caleb-assigned sections of the spec and ran and recorded the documented browser and stress validations for these features.
