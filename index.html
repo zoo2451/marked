@@ -199,6 +199,12 @@ const COMMENT_MAX = 280;                // characters
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024; // bytes (10 MB) accepted before resizing
 const PHOTO_MAX_PX = 1024;              // px: longest side of a saved photo
 const PHOTO_QUALITY = 0.8;              // JPEG quality, 0–1
+const SIZE_REFERENCE_PLACES = [
+  { name: 'the Vatican City', acres: 109 },
+  { name: 'Monaco', acres: 519 },
+  { name: 'Central Park', acres: 843 },
+  { name: 'Yellowstone National Park', acres: 2222080 },
+]; // approximate reference areas, in acres
 const DEFAULT_CENTER = [40.2338, -111.6585]; // degrees lat, lng: BYU campus, used if location is unavailable
 const START_ZOOM = 15;                  // Leaflet zoom level for the whole game area
 const MARK_ZOOM = 18;                   // Leaflet zoom level when placing a pin
@@ -1156,10 +1162,17 @@ function leaderRows(b) {
     h('span', { class: 'val' }, fmtAcres(r.a))));
 }
 
+function closestSizePlace(areaAcres) {
+  return SIZE_REFERENCE_PLACES.reduce((closest, place) =>
+    Math.abs(place.acres - areaAcres) < Math.abs(closest.acres - areaAcres) ? place : closest);
+}
+
 function statsView() {
   const b = boards.global, you = b.regions.you;   // Stats are personal and always for Global
   const kv = (k, v) => h('div', { class: 'kv' }, h('span', {}, k), h('b', {}, v));
   const unlockedCount = state.landmarks.filter(lm => state.unlocked[lm.id]).length;
+  const currentAcres = acres(you);
+  const similarPlace = currentAcres > 0 ? closestSizePlace(currentAcres) : null;
   // Weekly wins from every board, newest first
   const wins = Object.values(boards).flatMap(bd => bd.weeks.filter(w => w.winners.includes('you')).map(w => ({ ...w, board: boardName(bd.id) })))
     .sort((x, y) => y.end - x.end);
@@ -1174,6 +1187,10 @@ function statsView() {
     kv('Acres lost', fmtAcres(b.lost)),
     kv('Your marks', String(state.marks.filter(m => m.player === 'you').length)),
     kv('Bowls closed', String(b.bowlsClosed)),
+    h('h3', {}, 'Similar to'),
+    similarPlace
+      ? h('div', { class: 'item' }, `${similarPlace.name} (${similarPlace.acres.toLocaleString()} acres)`)
+      : h('div', { class: 'item muted' }, 'Mark land to see a size comparison.'),
     h('h3', {}, `Weekly wins · ${wins.length}`),
     ...(wins.length ? wins.map(w => h('div', { class: 'item' }, `Week of ${weekLabel(w.end)} · ${w.board}`, h('span', { class: 'when' }, fmtAcres(w.acres) + (w.winners.length > 1 ? ' · shared' : ''))))
       : [h('div', { class: 'item muted' }, 'No weekly wins yet. Hold the most land on a board when the week ends (Sunday at midnight).')]),

@@ -103,7 +103,7 @@ Territories on a board never overlap. A cut territory can be concave, have holes
 - A short message after each mark about that mark only, for the selected board: "You took 8.6 acres from Jake.", "Jake took 2.3 acres from you.", "Your scent circles merged.", "Olfactory bowl closed: +348.0 acres!", "Bowl blocked: Jake has a mark inside.", "Landmark unlocked: Squirrel HQ!", or "Marked."
 - A message when one of your marks fades and you lose land: "Your scent faded at Behind the Library: −72.0 acres."
 - A message when a week ends: "You won the week of Dec 7 in Roommates with 288.0 acres!" or "Maria won the week of Dec 7 in Global."
-- Stats screen, personal and always for the Global board (whatever board the map shows): your records, your capture history, your weekly wins (from every board), and landmarks (unlocked count out of 8, each with its unlock time and whether you hold it now). No other players' rankings.
+- Stats screen, personal and always for the Global board (whatever board the map shows): your records, a "Similar to" comparison using the closest area in a curated reference-place list, your capture history, your weekly wins (from every board), and landmarks (unlocked count out of 8, each with its unlock time and whether you hold it now). The reference size is shown in acres; with no land, the section prompts you to mark some. No other players' rankings.
 - Leaderboards in the Ecosystems screen: one for Global and one under each ecosystem, ranked by acres, each with a countdown to the end of the week and last week's winner.
 - Feed for the selected board, newest first, up to 100 items: marks made by its members (with the mark's name and photo thumbnail), comments, every capture between any two members of 0.05 acres or more (e.g. "Maria took 3.2 acres from Jake"), bowls closed, weekly winners, and your landmark unlocks. Each item shows its time.
 
@@ -114,7 +114,7 @@ Designed for phones first (one hand, buttons at least 44 px tall); on wide scree
 3. **New mark.** After "Mark your territory": a draggable pin appears and a sheet slides up from the bottom (half the screen on phones, so the pin stays visible) with Name, Description, Add photo, Save and Cancel, plus the hint "Drag the pin or tap the map to adjust." The map zooms in on the pin.
 4. **Mark details.** Tap any mark to open its sheet: name, player, date and time, description, photo (tap for full size), comments oldest first with author and time, and a comment box with Post. Your own marks also have Edit and Remove mark; removing asks for confirmation if the mark has a photo or comments.
 5. **Feed.** A sheet listing what's happening on the selected board. Tapping an item closes the sheet, flies the map to that mark and opens its details.
-6. **Stats.** A personal sheet with four sections, always for Global: Records, Weekly wins (newest first), Capture history (newest first), Landmarks. No board selector and no leaderboard.
+6. **Stats.** A personal sheet with five sections, always for Global: Records, Similar to, Weekly wins (newest first), Capture history (newest first), Landmarks. Similar to shows the curated reference place with the closest area to your current Global territory, or a prompt to mark land when your territory is empty. No board selector and no leaderboard.
 7. **Ecosystems.** A sheet that starts with the Global leaderboard (with Open), then lists your ecosystems, each with its members, its own leaderboard, the week's countdown, last week's winner, Open and Delete, then a "New ecosystem" form (name plus player checkboxes). Creating an ecosystem switches the map to it.
 
 **Dark mode.** Every screen uses a dark theme: near-black panels and sheets (#111827-style), light text, and the map tiles shown dark. Player colors stay bright so territories stand out, and text keeps a contrast ratio of at least 4.5:1.
@@ -210,6 +210,7 @@ Run after `blankGame()`.
 - N2: Name your territory "North Campus" → the tooltip, leaderboard and Stats all show "North Campus".
 - N3: Name it `<b>hi</b>` → shown as the literal text, not bold.
 - N4: A 40-character name is cut to 30; a blank name shows "Your territory".
+- N6: `closestSizePlace(100)` returns the Vatican City reference (109 acres); with no territory Stats prompts you to mark land, and with land it shows the closest reference.
 
 ### Ecosystems
 Run in order after `blankGame()`.
@@ -318,6 +319,9 @@ Run after `blankGame()`.
 - **X10:** all 7 sheets used the dark background; representative text/background pairs, including button hover, had a minimum contrast of 4.82:1. Map labels were readable in a 390 × 844 phone-frame screenshot.
 - **iPhone Safari report (2026-12-08):** Caleb reports that the live app seemed to work as expected on iPhone Safari. The specific cases were not itemized and no X6 timing was measured, so this is a general smoke-test report, not a recorded pass for every phone case.
 - **Still to check:** X6 timing on a real phone, Android Chrome, and itemized results for the hand checks on real phones listed below.
+
+### Validation results, Similar to Stats (2026-12-08, Caleb Chandler)
+- **N6 passed in the browser:** `closestSizePlace(100)` returned the Vatican City reference (109 acres); Stats showed the empty-territory prompt at 0.0 acres and displayed "the Vatican City (109 acres)" after adding one mark.
 
 ### Validation results, near-reclaim rule (2026-12-03, Caleb Chandler; approved by Charlie Wilson and merged into main)
 - **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.

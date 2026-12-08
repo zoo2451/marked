@@ -14,7 +14,7 @@ CCE 270 final project by Charlie Wilson and Caleb Chandler. The full design, rul
 2. **Mark your territory.** Tap the big button. A pin drops at your location (or at the map center if location is off). Drag the pin if you need to, add an optional name, description and photo, and tap Save. Tapping the map never creates a mark by accident.
 3. **Claim and capture land.** Every mark claims a 1,000 ft scent circle (72.0 acres). Keep your marks close: touching circles merge into one bigger circle. Ring an area with your circles and, if no rival has a mark inside, you claim the whole inside (the olfactory bowl). Any of a friend's land under your new circle becomes yours, and they can take it back the same way.
 4. **Talk about it.** Tap any mark to see its details and photo, and to comment.
-5. **Follow along.** Feed shows what everyone is doing. Stats shows your records, your weekly wins, every capture, and the landmarks you've claimed. Ecosystems lets you make a smaller game with just certain friends, with its own leaderboard and weekly winner.
+5. **Follow along.** Feed shows what everyone is doing. Stats shows your records, a real-world size comparison, your weekly wins, every capture, and the landmarks you've claimed. Ecosystems lets you make a smaller game with just certain friends, with its own leaderboard and weekly winner.
 
 | Map | New mark | Mark details |
 |---|---|---|
@@ -91,6 +91,7 @@ Today every other player is simulated and the whole game lives in one browser. T
 - [Leaflet 1.9.4](https://leafletjs.com/) for the map, loaded from unpkg.
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) map tiles, shown in gray with a CSS filter. We first used CARTO's light tiles, but CARTO now requires an API key, so we switched.
 - [polygon-clipping 0.15.7](https://github.com/mfogel/polygon-clipping) for union, difference and intersection of territories, loaded from unpkg.
+- Similar-to reference areas: [Vatican City](https://www.britannica.com/facts/Vatican-City), [Monaco](https://www.britannica.com/facts/Monaco), [Central Park](https://www.centralparknyc.org/about), and [Yellowstone National Park](https://www.britannica.com/facts/Yellowstone-National-Park). Approximate areas are stored in acres.
 - The CCE 270 course pages for Part 1 and Part 2.
 - Claude Code (Claude Opus 5.5) as our coding agent. Every prompt is in [prompt-logs/](prompt-logs/).
 

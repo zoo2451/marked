@@ -431,3 +431,9 @@
 
 **Summary of response:** Reviewed the existing Stats implementation and spec. Asked for the required team notification and confirmed whether to use a curated list of places matched by closest acreage before implementing.
 **Files changed:** prompt-logs/cjchand11.md
+## 2026-12-08 13:42 (local time)
+**Prompt:**
+> charlie_notified=true, comparison_approach=curated_nearest
+
+**Summary of response:** Added the Stats "Similar to" section using a curated list of approximate place areas and nearest-area matching, documented its behavior and data sources, and added a validation case.
+**Files changed:** index.html, spec.md, README.md, prompt-logs/cjchand11.md
