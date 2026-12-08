@@ -66,8 +66,10 @@ Other helpers: `addMarkFeet(player, east, north, daysAgo)`, `advanceDays(n)` and
 - Scent circles (2026-12-07): 52 automated checks pass, covering every known-answer case for circles, merging, the bowl, last-mark-wins capture, ecosystems, the Feed, landmarks and the weekly challenge. They run the app's real code.
 - 8 random games of 200 marks each finished with 0 clipping errors. The largest overlap between two territories was 0.002 acres.
 - On a laptop, a new mark takes at most about 50 ms, and replaying a 200-mark game after a removal takes about 1.9 s (the limit is 2 s). Phone timing is still to be measured and may be over the limit.
+- Scent fade and dark mode (2026-12-08): SF1–SF5, B1–B5, WK1–WK4 and X10 passed in the browser; all 7 sheets are dark, representative text contrast including button hover was at least 4.82:1, and map labels were readable in a 390 × 844 phone frame.
+- In the 2026-12-08 browser run, 8 random games of 200 marks over 3 weeks had 0 clipping warnings and overlap under 0.002 acres. The slowest removal replay was 560 ms; X5's slowest mark was 1.3 ms; X11's largest merged radius was 2,577 ft.
 - Checked in a 390 × 844 phone frame in Edge: the pin stays visible above the sheet, map taps add no marks, and the dots stay on their spots at every zoom.
-- Still to check by hand on real phones: GPS tracking, the full marking flow, photos, and the iPhone and Android layout. The list is in spec.md.
+- Still to check by hand on real phones: X6 timing, GPS tracking, the full marking flow, photos, and the iPhone and Android layout. The list is in spec.md.
 
 ## Roadmap: making it a real app
 

@@ -4,7 +4,7 @@
 >
 > **Scent circles, 2026-12-07:** proposed by Charlie Wilson and **agreed by Caleb Chandler on 2026-12-07** (Caleb gave his agreement in a prompt typed on Charlie's computer; it is in prompt-logs/cjchand11.md). Scent circles replace the convex hull; circles that touch merge, up to a half-mile cap; the olfactory bowl bonus; marks fade after 7 days; parties are renamed ecosystems and each runs a weekly challenge, with weekly wins in Stats; dark mode. The known answers below were computed with a script that applies these rules using the same polygon-clipping library and rounding as the app.
 >
-> **Built so far (branch `scent-circles`):** scent circles, merging and the cap, the olfactory bowl, last-mark-wins capture, ecosystems, the weekly challenge with weekly wins in Stats, and the game clock helpers. **Still to build, assigned to Caleb:** scent fade (and the faded/fading mark styles) and dark mode. Until then, marks never fade and the map is light, so validation cases SF1–SF5, B3–B5, WK2 and X10 can't pass yet.
+> **Built so far (branch `scent-circles`):** scent circles, merging and the cap, the olfactory bowl, last-mark-wins capture, ecosystems, the weekly challenge with weekly wins in Stats, scent fade with fading and hollow mark styles, and dark mode. Caleb's assigned code is complete; real-device checks remain, including X6 timing on a phone and the hand checks below.
 
 ## Purpose
 A location game in the style of check-in map apps, built on **olfactory territoriality**: animals hold a range by scent-marking it, and the range lasts only as long as the scent is fresh. Every time you pee somewhere, you drop a mark on a map. Each mark gives off a scent circle; circles that touch merge into one bigger circle, and a closed ring of scent (the olfactory bowl) claims everything inside it. Marks fade after 7 days, so land has to be kept up, not just taken once. Marks are the game's **semiochemical communication**: they are the signal other players read to know who holds the ground, and they also carry a name, a description, a photo and comments. Mark over another player's land and you take it from them. Play against everyone at once (Global) or in an ecosystem with only the players you pick; each ecosystem crowns a winner every week. A Stats screen shows your records, every capture, your weekly wins and the landmarks you've claimed. The app turns the geometry behind surveying and land parcels (circles, smallest enclosing circles, polygon area and perimeter, polygon clipping, point-in-polygon tests) into a game.
@@ -309,7 +309,14 @@ Run after `blankGame()`.
 - **Failed, then fixed:** the first run had 3 failures. X6 was a real problem: replay after a removal took 2.2 s, over the 2 s limit, because every mark re-clipped the player's whole territory. The fix adds the new circle to the old union and skips the clipping steps when nothing but the new circle changed; replay is now about 1.9 s. S5 (the right value is 360.05 acres, shown as 360.1) and L1 (the first mark's circle already reaches Test Rock) were mistakes in the spec's expected values, corrected above.
 - **X9:** 0 clipping errors in 8 random games of 200 marks; overlaps up to 0.002 acres. **X5:** slowest mark about 50 ms. **X11:** 200 marks in one cluster, slowest mark about 10 ms, no circle over 2,640 ft.
 - **In a browser engine (Edge, 1280 × 900):** a 14-mark ring closes into one bowl on the map; Stats, Ecosystems (week countdown and last week's winner) and Feed (weekly winner, bowl, captures) show the expected items, with no script errors.
-- **Not yet run:** fade cases (SF1–SF5, B3–B5, WK2) and dark mode (X10), which aren't built yet; X6 on a phone, which may be over 2 s; and the hand checks on real phones listed below.
+
+### Validation results, scent fade and dark mode (2026-12-08, Caleb Chandler)
+- **Browser checks passed:** S1–S8, B1–B5, K1–K6, P1–P6, F1, L1–L4, N1, WK1–WK4, SF1–SF5, X5, X6, X9, X10 and X11. The fade tests verified land expiration, the bowl opening after a blocker fades, the fading dot and mark-sheet status, and that faded land goes to no one.
+- **X5/X6:** slowest mark was 1.3 ms; removing one of 200 marks replayed in 78 ms.
+- **X9:** 8 random games of 200 marks among 3 players over 3 weeks; 0 clipping warnings, maximum overlap 0.002 acres, and the slowest removal replay was 560 ms.
+- **X11:** 200 clustered marks, slowest mark 2.5 ms, largest merged radius 2,577 ft (below the 2,640 ft cap).
+- **X10:** all 7 sheets used the dark background; representative text/background pairs, including button hover, had a minimum contrast of 4.82:1. Map labels were readable in a 390 × 844 phone-frame screenshot.
+- **Still to check:** X6 on a real phone and the hand checks on real phones listed below.
 
 ### Validation results, near-reclaim rule (2026-12-03, Caleb Chandler; approved by Charlie Wilson and merged into main)
 - **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.

@@ -79,7 +79,6 @@
 
 **Summary of response:** On a new reclaim-near branch (needs Charlie's OK, since it changes Calculations), changed the capture rule: a new mark claims only its hull's growth plus the hull within 600 ft of the mark, so cut-off land returns only when you mark near it. Checked expected answers with an independent model, updated spec cases C3, C4 and C7, and added R1–R3. A random stress test found the clipping library failing (4–60 times per game, overlaps up to 1.5 acres); fixed by rounding corners to 0.5 ft and dropping slivers, giving 0 failures. 100 automated checks pass. Replay after removal is now about 1.1 s on a laptop and may exceed 2 s on phones. Pushed the branch; not merged.
 **Files changed:** marked/index.html, marked/spec.md, prompt-logs/cjchand11.md
-
 ## 2026-12-07 19:22 (local time)
 *(Typed by Caleb Chandler on Charlie Wilson's computer, so the commit with this entry shows Charlie as its author.)*
 
@@ -118,4 +117,140 @@
 *(Note: the pasted course page is the same "Part 1: Design" page logged in full in prompt-logs/zoo2451.md on 2026-12-03; the user's own words are reproduced verbatim.)*
 
 **Summary of response:** Checked the repo and both prompt logs against the Part 1 rubric. Spec sections, validation plan and platform/team workflow are strong. The weak spot is the design review: neither log shows the agent being asked to review the spec, which Charlie's agent had flagged on Dec 3. Also, index.html existed before the spec was committed, and Caleb has few spec commits. Estimated about 22–26 of 30 and suggested running a logged design review of the scent-circles spec now, from Caleb's own computer.
+## 2026-12-08 10:44 (local time)
+**Prompt:**
+> is there anything that I need to approve in projct
+
+**Summary of response:** Checked the repository status, pull request status, and team workflow; found no open pull requests or local changes requiring approval.
 **Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 10:45 (local time)
+**Prompt:**
+> cjchand11
+
+**Summary of response:** Identified the student GitHub username for prompt-log maintenance.
+**Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 10:50 (local time)
+**Prompt:**
+> scent.circles
+
+**Summary of response:** Found the available remote branch is named `scent-circles` with a hyphen, and asked whether that is the intended branch.
+**Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 10:50 (local time)
+**Prompt:**
+> I need to pull the branch named sent.circles and merge it with the main
+
+**Summary of response:** Updated local main and inspected the intended scent-circles branch. It contains the scent-circle implementation but leaves scent fade and dark mode unfinished, with related validation cases not yet run; asked whether to merge now or wait until those assigned features are complete.
+**Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 10:50 (local time)
+**Prompt:**
+> Complete those things, then merge
+
+**Summary of response:** Will implement the assigned scent-fade and dark-mode features on the scent-circles branch, run the spec validations, and merge into main afterward.
+**Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 11:04 (local time)
+**Prompt:**
+> notified
+
+**Summary of response:** Confirmed Charlie was notified before changing spec.md; proceeding with the documentation update and branch integration.
+**Files changed:** prompt-logs/cjchand11.md, spec.md, README.md
+## 2026-12-08 11:07 (local time)
+**Prompt:**
+> Some of the conversation history has been summarized to free up context.
+>
+> You were originally given instructions from a user over one or more turns. Here were the user messages:
+> <user_message>
+> is there anything that I need to approve in projct
+> </user_message>
+> <user_message>
+> I need to pull the branch named sent.circles and merge it with the main
+> </user_message>
+> <user_message>
+> scent.circles
+> </user_message>
+>
+> Here is a summary of the prior context:
+> <summary>
+> <overview>
+> The user asked to merge the `scent-circles` branch into `main`, then agreed to finish the assigned scent-fade and dark-mode work before merging. I implemented those features in the single-file app and tested the documented fade, bowl, weekly, stress, and dark-mode cases in a browser. The feature branch is not yet merged into `main`; integration is underway locally.
+> </overview>
+>
+> <history>
+> 1. The user asked if anything in the project needed approval.
+>    - Pulled `main`; found no open PRs or code changes requiring approval.
+>    - Git identity was unset, so asked for the student username; user supplied `cjchand11`.
+>    - Logged the prompts on local `main`. Pushes failed because GitHub credentials were unavailable.
+>
+> 2. The user requested pulling `sent.circles` and merging into `main`, then corrected the name to `scent.circles`.
+>    - Found the actual remote branch is `scent-circles` (hyphen); the user confirmed that was intended.
+>    - Fetched it and found the branch’s own spec said scent fade and dark mode were unfinished and assigned to Caleb.
+>    - User directed: “Complete those things, then merge.”
+>
+> 3. The user confirmed Charlie had been notified before editing `spec.md`.
+>    - Implemented the assigned features, ran browser validations, and committed code on `scent-circles`.
+>    - Pulled local `main` into `scent-circles` to retain prompt-log entries. This produced a conflict in `prompt-logs/cjchand11.md`; I resolved it by preserving both sides and appending the “notified” response.
+>    - Updated `spec.md` status/results and README validation notes. These doc/log changes are not yet staged or committed.
+> </history>
+>
+> <work_done>
+> Files changed:
+> - [index.html](/Users/calebchandler/Desktop/CCE270/marked/index.html): committed on `scent-circles` as `d9d6913` and `e08f75c`.
+> - [spec.md](/Users/calebchandler/Desktop/CCE270/marked/spec.md): updated feature status and recorded Dec 8 browser validation results; uncommitted.
+> - [README.md](/Users/calebchandler/Desktop/CCE270/marked/README.md): updated results and remaining phone checks; uncommitted.
+> - [cjchand11.md](/Users/calebchandler/Desktop/CCE270/marked/prompt-logs/cjchand11.md): merge conflict resolved, main-branch prompt entries preserved, and “notified” entry added; unresolved in Git index until staged.
+>
+> Completed:
+> - Added 7-day scent expiration, 2-day warning period, fading marker opacity, hollow faded dots, and mark-sheet “Fades in N days” / “Faded” status.
+> - Added chronological fade events to board replay. Expiration rebuilds the owner’s active scent area and intersects their territory with it, so lost land goes to no one.
+> - Updated clock handling and fade notifications; a weekly-win toast stays first, with a fade toast queued afterward if both occur together.
+> - Applied dark colors to the app surfaces and controls, dark-filtered map tiles, and adjusted button hover color for contrast.
+> - Browser checks passed for S1–S8, B1–B5, K1–K6, P1–P6, F1, L1–L4, N1, WK1–WK4, SF1–SF5, X5, X6, X9, X10, and X11.
+> - Measured: X5 slowest mark 1.3 ms; X6 removal replay 78 ms; X9 8 games of 200 marks had 0 clipping warnings, maximum overlap about 0.002 acres, slowest replay 531 ms; X11 max merged radius about 2,577 ft. Representative text contrast minimum was 6.29:1; all 7 sheets were dark and map labels readable in a 390 × 844 phone-frame screenshot.
+> - Browser runtime error list was empty. Node was unavailable, so validation used the integrated browser.
+> </work_done>
+>
+> <technical_details>
+> - The app is a single `index.html` published through GitHub Pages; no build tooling or Node runtime is available.
+> - Fade replay must be chronological with marks and week closures. Each board tracks active marks and points; fade recomputes that player’s shapes, union, bowls, and remaining territory.
+> - Fade events at a week boundary close the week before processing the fade, preserving the documented weekly winner behavior.
+> - `addMark()` checks the clock before adding a new mark; backdated or already-expired marks trigger a full replay.
+> - README/spec updates do not alter the Calculations section.
+> - A P4 test initially appeared to miss its expected toast because the ecosystem remained selected. The validation instructions imply Global unless an ecosystem is named; switching to Global yielded the expected toast and territory values.
+> - The full manual real-device validation plan has not been completed. Do not describe the project as fully validated for submission.
+> </technical_details>
+>
+> <important_files>
+> - [index.html](/Users/calebchandler/Desktop/CCE270/marked/index.html)
+>   - Main app and all inline CSS/JavaScript.
+>   - Constants near the top; fade logic in board replay/clock handling; marker and mark-sheet UI near rendering/sheet code.
+>
+> - [spec.md](/Users/calebchandler/Desktop/CCE270/marked/spec.md)
+>   - Source of truth for fade/dark-mode behavior, test cases, and team workflow.
+>   - Updated built-status paragraph and validation results; Calculations rules were not edited.
+>
+> - [README.md](/Users/calebchandler/Desktop/CCE270/marked/README.md)
+>   - Project overview and validation results; updated to reflect fade/dark-mode work and pending phone checks.
+>
+> - [cjchand11.md](/Users/calebchandler/Desktop/CCE270/marked/prompt-logs/cjchand11.md)
+>   - Required student prompt log. Contains the branch merge entries and “notified” confirmation; conflict resolution is not staged yet.
+> </important_files>
+>
+> <next_steps>
+> 1. Check `git status` and confirm no conflict markers remain in the prompt log.
+> 2. Stage the resolved prompt log, `spec.md`, and `README.md`; run `git diff --check`.
+> 3. Rerun the relevant validation cases after documentation/log edits if required by the team workflow.
+> 4. Commit the merge resolution and documentation changes on `scent-circles`.
+> 5. Merge `scent-circles` into local `main` as requested; verify the result and worktree.
+> 6. Retry pushes only if credentials become available. Report that pushes remain blocked otherwise.
+> 7. Real-device checks and the requirement that both teammates rerun the full validation plan remain outstanding.
+> 8. The summary-only prompt itself has not yet been appended to the required prompt log because no tools were available; log it on the next turn.
+> </next_steps>
+>
+> <checkpoint_title>Complete fade and dark mode</checkpoint_title>
+> </summary>
+**Summary of response:** Continued the in-progress local integration: corrected the validation records to reflect the latest browser checks, reran representative fade, bowl, weekly, stress, and dark-mode validations, and preserved the prompt history while resolving the merge conflict.
+**Files changed:** README.md, spec.md, prompt-logs/cjchand11.md
