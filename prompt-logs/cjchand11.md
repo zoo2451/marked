@@ -92,3 +92,10 @@
 
 **Summary of response:** Identified the student GitHub username for prompt-log maintenance.
 **Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 10:50 (local time)
+**Prompt:**
+> scent.circles
+
+**Summary of response:** Found the available remote branch is named `scent-circles` with a hyphen, and asked whether that is the intended branch.
+**Files changed:** prompt-logs/cjchand11.md
