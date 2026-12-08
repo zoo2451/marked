@@ -413,3 +413,9 @@
 
 **Summary of response:** Recorded Caleb's positive iPhone Safari report as a general smoke test, while noting that individual cases and X6 timing were not itemized and Android remains untested.
 **Files changed:** spec.md, prompt-logs/cjchand11.md
+## 2026-12-08 11:36 (local time)
+**Prompt:**
+> What info should we provide so you can mark every phone case or X6's timing
+
+**Summary of response:** Checked the spec's phone validation cases and prepared a concise checklist of pass/fail observations and the timing measurement needed to record them accurately.
+**Files changed:** prompt-logs/cjchand11.md
