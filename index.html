@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#111827">
 <title>Animal Kingdom</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -11,88 +11,89 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #111827; -webkit-tap-highlight-color: transparent; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e5e7eb; background: #111827; color-scheme: dark; -webkit-tap-highlight-color: transparent; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  #map { position: fixed; inset: 0; background: #f5f5f3; }
-  .map-tiles { filter: grayscale(1) brightness(1.08) contrast(.9); }
-  .muted { color: #6b7280; }
+  #map { position: fixed; inset: 0; background: #111827; }
+  .map-tiles { filter: invert(1) hue-rotate(180deg) grayscale(1) brightness(.8) contrast(1.05); }
+  .muted { color: #9ca3af; }
 
   /* Card */
   #panel { position: fixed; top: 16px; left: 16px; z-index: 1000; width: 290px; padding: 18px; max-height: calc(100vh - 32px); overflow-y: auto;
-           background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.14); }
+           background: rgba(17,24,39,.96); backdrop-filter: blur(8px); border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .brand { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #6b7280; }
-  select.board { max-width: 140px; min-height: 32px; padding: 4px 8px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; font-size: 13px; }
+  .brand { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #9ca3af; }
+  select.board { max-width: 140px; min-height: 32px; padding: 4px 8px; border: 1px solid #4b5563; border-radius: 8px; background: #1f2937; color: #f9fafb; font-size: 13px; }
   .tn { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 16px; font-weight: 600; }
   .tn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .icon { min-width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: none; color: #6b7280; font-size: 16px; cursor: pointer; }
-  .icon:hover { background: #f3f4f6; color: #111827; }
+  .icon { min-width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: none; color: #9ca3af; font-size: 16px; cursor: pointer; }
+  .icon:hover { background: #374151; color: #f9fafb; }
   .acres { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .acres small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: #6b7280; margin-left: 4px; }
-  .sub { font-size: 13px; color: #6b7280; margin-top: 6px; line-height: 1.4; }
-  .loc { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .acres small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: #9ca3af; margin-left: 4px; }
+  .sub { font-size: 13px; color: #9ca3af; margin-top: 6px; line-height: 1.4; }
+  .loc { font-size: 12px; color: #9ca3af; margin-top: 4px; }
   .loc::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9ca3af; vertical-align: 0; }
   .loc.on::before { background: #2563eb; }
-  .btn { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 12px; background: #111827; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .btn:hover { background: #374151; }
+  .btn { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 12px; background: #4f46e5; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #6366f1; }
   .btn:disabled { opacity: .5; cursor: default; }
   .btn.wide { width: 100%; margin-top: 14px; min-height: 52px; font-size: 16px; }
-  .btn.ghost { background: #f3f4f6; color: #111827; }
+  .btn.ghost { background: #374151; color: #f9fafb; }
   .nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .nav button { min-height: 44px; border: 0; border-radius: 12px; background: #f3f4f6; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .nav button:hover { background: #e5e7eb; }
-  .board-list { margin-top: 14px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+  .nav button { min-height: 44px; border: 0; border-radius: 12px; background: #374151; color: #f9fafb; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .nav button:hover { background: #4b5563; }
+  .board-list { margin-top: 14px; padding-top: 10px; border-top: 1px solid #374151; }
   .row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
   .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row .val { color: #6b7280; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row .val { color: #9ca3af; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .row.me .name { font-weight: 600; }
   .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-  .lnk { min-height: 32px; padding: 0; background: none; border: 0; color: #4b5563; cursor: pointer; font-size: 13px; }
-  .lnk:hover { color: #111827; text-decoration: underline; }
-  .lnk.red { color: #ef4444; }
+  .lnk { min-height: 32px; padding: 0; background: none; border: 0; color: #cbd5e1; cursor: pointer; font-size: 13px; }
+  .lnk:hover { color: #fff; text-decoration: underline; }
+  .lnk.red { color: #f87171; }
   #lnkReset { display: block; margin-top: 8px; font-size: 12px; color: #9ca3af; }
 
   #btnLocate { position: fixed; right: 16px; bottom: 100px; z-index: 1000; width: 48px; height: 48px; border: 0; border-radius: 50%;
-               background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 22px; color: #2563eb; cursor: pointer; }
+               background: #1f2937; box-shadow: 0 4px 14px rgba(0,0,0,.4); font-size: 22px; color: #60a5fa; cursor: pointer; }
   #btnLocate.follow { background: #2563eb; color: #fff; }
 
   /* Map markers: Leaflet positions .leaflet-marker-icon absolutely; children are placed inside it */
   .mk-dot { position: absolute; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
   .mk-b { position: absolute; top: -2px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #111827; color: #fff;
           font-size: 9px; line-height: 15px; text-align: center; font-weight: 700; }
-  .mk-b.cam { top: auto; bottom: -2px; background: #fff; color: #111; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
-  .lm { font-size: 20px; line-height: 24px; text-align: center; color: #9ca3af; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+  .mk-b.cam { top: auto; bottom: -2px; background: #1f2937; color: #f9fafb; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .mk-dot.faded { background: transparent !important; }
+  .lm { font-size: 20px; line-height: 24px; text-align: center; color: #9ca3af; text-shadow: 0 0 3px #111827, 0 0 3px #111827; }
   .lm.on { color: #4f46e5; }
   .pin-head { position: absolute; left: 3px; top: 0; width: 24px; height: 24px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-              background: #111827; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+              background: #4f46e5; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
   .pin-head::after { content: ""; position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 
   /* Sheets */
   #sheet { position: fixed; top: 16px; right: 16px; bottom: 16px; z-index: 1500; width: 380px; padding: 20px; overflow-y: auto; display: none;
-           background: #fff; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
+           background: #111827; color: #e5e7eb; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
   #sheet.show { display: block; }
   #sheet.welcome { top: 50%; bottom: auto; right: 50%; transform: translate(50%, -50%); }
   #scrim { position: fixed; inset: 0; z-index: 1400; display: none; background: rgba(17,24,39,.35); }
   #scrim.show { display: block; }
   .sheet h2 { font-size: 20px; }
-  .sheet h3 { margin: 18px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #6b7280; }
-  .sheet .close { min-width: 40px; min-height: 40px; background: none; border: 0; font-size: 22px; color: #6b7280; cursor: pointer; }
-  .sheet .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
+  .sheet h3 { margin: 18px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #9ca3af; }
+  .sheet .close { min-width: 40px; min-height: 40px; background: none; border: 0; font-size: 22px; color: #9ca3af; cursor: pointer; }
+  .sheet .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #374151; font-size: 14px; }
   .sheet .kv b { font-variant-numeric: tabular-nums; text-align: right; }
-  .sheet .item { padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; overflow-wrap: anywhere; }
+  .sheet .item { padding: 8px 0; border-bottom: 1px solid #374151; font-size: 14px; overflow-wrap: anywhere; }
   .sheet .item.tap { cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
-  .sheet .item.tap:hover { background: #f9fafb; }
+  .sheet .item.tap:hover { background: #1f2937; }
   .sheet .item .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
   .sheet .item .dot { margin-top: 6px; }
   .sheet .when { display: block; font-size: 12px; color: #9ca3af; }
   .sheet .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 10px 0; font-size: 15px; }
   .sheet .checks label { min-height: 36px; display: flex; align-items: center; gap: 8px; }
-  .sheet .msg { margin-top: 6px; color: #ef4444; font-size: 13px; }
-  .sheet .hint { margin-top: 4px; font-size: 13px; color: #6b7280; }
-  .sheet input[type=text], .sheet textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 16px; }
+  .sheet .msg { margin-top: 6px; color: #f87171; font-size: 13px; }
+  .sheet .hint { margin-top: 4px; font-size: 13px; color: #9ca3af; }
+  .sheet input[type=text], .sheet textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #4b5563; border-radius: 10px; background: #1f2937; color: #f9fafb; font-size: 16px; }
   .sheet textarea { resize: vertical; min-height: 80px; }
   .sheet input[type=file] { width: 100%; margin-top: 4px; font-size: 14px; }
-  .sheet label.f { display: block; margin-top: 12px; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #374151; }
+  .sheet label.f { display: block; margin-top: 12px; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #cbd5e1; }
   .sheet .count { float: right; font-weight: 400; color: #9ca3af; }
   .sheet .line { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
   .sheet .line.end { justify-content: flex-end; }
@@ -100,9 +101,9 @@
   .sheet .pt { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
   .sheet .desc { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .sheet .photo img { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin-top: 10px; cursor: zoom-in; }
-  .sheet .cm { padding: 8px 0; border-bottom: 1px solid #f3f4f6; overflow-wrap: anywhere; font-size: 14px; }
+  .sheet .cm { padding: 8px 0; border-bottom: 1px solid #374151; overflow-wrap: anywhere; font-size: 14px; }
   .sheet .cm .x { float: right; min-width: 32px; min-height: 28px; background: none; border: 0; color: #9ca3af; cursor: pointer; }
-  .sheet .cm .x:hover { color: #ef4444; }
+  .sheet .cm .x:hover { color: #f87171; }
 
   #lightbox { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.9); cursor: zoom-out; }
   #lightbox.show { display: flex; }
@@ -112,6 +113,12 @@
            padding: 10px 16px; border-radius: 16px; background: #111827; color: #fff; font-size: 14px;
            opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.show { opacity: 1; }
+  .leaflet-tooltip { background: #1f2937; border: 1px solid #4b5563; color: #f9fafb; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  .leaflet-tooltip-top:before { border-top-color: #1f2937; }
+  .leaflet-bar, .leaflet-bar a { background: #1f2937; border-color: #4b5563; color: #f9fafb; }
+  .leaflet-control-attribution { background: rgba(17,24,39,.85) !important; color: #cbd5e1; }
+  .leaflet-control-attribution a { color: #93c5fd; }
+  .leaflet-control-attribution a:hover { color: #bfdbfe; }
 
   /* Phones: card docked at the bottom, sheets slide up from the bottom */
   @media (max-width: 640px) {
@@ -166,6 +173,10 @@ const MERGE_CAP_FT = 2640;              // ft: largest radius a merged scent cir
 const CIRCLE_SIDES = 64;                // corners of the regular polygon drawn and measured for every circle
 const BOWL_MIN_ACRES = 1;               // acres: smallest hole inside your circles that counts as an olfactory bowl
 const DAY_MS = 86400000;                // ms per day (game clock)
+const SCENT_FADE_DAYS = 7;              // days: how long a mark's scent remains active
+const SCENT_WARN_DAYS = 2;              // days: how long before fading to lighten a mark's dot
+const SCENT_FADE_MS = SCENT_FADE_DAYS * DAY_MS; // ms: active scent lifetime
+const SCENT_WARN_MS = SCENT_WARN_DAYS * DAY_MS; // ms: warning period before a scent fades
 const WEEK_DAYS = 7;                    // days per weekly challenge; weeks start Monday 12:00 am local time
 const SNAP_FT = 0.5;                   // ft: polygon corners are rounded to this grid so clipping stays numerically stable
 const MIN_PIECE_FT2 = 25;               // ft²: territory pieces or holes smaller than this are dropped as slivers
@@ -238,7 +249,7 @@ let watchId = null;
 
 const map = L.map('map', { zoomControl: false }).setView(DEFAULT_CENTER, START_ZOOM);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-// OpenStreetMap tiles (free, no API key), softened to a light gray by CSS on .map-tiles
+// OpenStreetMap tiles (free, no API key), shown dark by CSS on .map-tiles
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, className: 'map-tiles',
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -274,6 +285,15 @@ function load() {
   } catch { return null; }
 }
 const now = () => Date.now() + (state ? state.clockOffset : 0);   // game clock, ms
+let lastClockTick = state ? now() : 0;
+const markStatus = (m, t = now()) => {
+  const remaining = m.t + SCENT_FADE_MS - t;
+  if (remaining <= 0) return { faded: true, fading: false, opacity: 1, text: 'Faded' };
+  const fading = remaining <= SCENT_WARN_MS;
+  const days = Math.max(1, Math.floor(remaining / DAY_MS));
+  return { faded: false, fading, opacity: fading ? remaining / SCENT_WARN_MS : 1,
+    text: `Fades in ${days} day${days === 1 ? '' : 's'}` };
+};
 
 // Build DOM safely: text is always inserted as text, never as HTML
 function h(tag, props = {}, ...kids) {
@@ -457,10 +477,10 @@ const boardName = id => id === 'global' ? 'Global' : (ecoById(id) || {}).name ||
 const boardCreated = id => id === 'global' ? state.started : (ecoById(id) || {}).created || state.started;
 
 function newBoard(boardId) {
-  const b = { id: boardId, members: membersOf(boardId), pts: {}, shapes: {}, raw: {}, scent: {}, bowl: {}, blocked: {}, regions: {}, boxes: {},
-              captures: [], bowls: [], history: [], weeks: [], largest: 0, won: 0, lost: 0, bowlsClosed: 0,
+  const b = { id: boardId, members: membersOf(boardId), pts: {}, activeMarks: {}, shapes: {}, raw: {}, scent: {}, bowl: {}, blocked: {}, regions: {}, boxes: {},
+              captures: [], bowls: [], history: [], weeks: [], fades: [], largest: 0, won: 0, lost: 0, bowlsClosed: 0,
               nextWeekEnd: nextWeekEnd(boardCreated(boardId)) };
-  for (const p of b.members) { b.pts[p] = []; b.shapes[p] = []; b.raw[p] = []; b.scent[p] = []; b.bowl[p] = 0; b.blocked[p] = null; b.regions[p] = []; }
+  for (const p of b.members) { b.pts[p] = []; b.activeMarks[p] = []; b.shapes[p] = []; b.raw[p] = []; b.scent[p] = []; b.bowl[p] = 0; b.blocked[p] = null; b.regions[p] = []; }
   return b;
 }
 
@@ -469,6 +489,7 @@ function newBoard(boardId) {
 function stepBoard(b, m) {
   if (!b.members.has(m.player)) return null;
   const p = m.player, pt = toFeet(m.lat, m.lng);
+  b.activeMarks[p].push(m);
   b.pts[p].push(pt);
   // 1. Scent area: the player's circles (merging rule), their union, and uncontested bowls
   const { shapes, own, removed, merged } = addScent(b.shapes[p], pt);
@@ -521,6 +542,28 @@ function stepBoard(b, m) {
   return { losses, merged, bowlGain, blockedBy: newlyBlocked };
 }
 
+function fadeBoardMark(b, m) {
+  const p = m.player, active = b.activeMarks[p];
+  if (!active.some(mark => mark.id === m.id)) return;
+  const before = acres(b.regions[p]);
+  b.activeMarks[p] = active.filter(mark => mark.id !== m.id);
+  b.pts[p] = b.activeMarks[p].map(mark => toFeet(mark.lat, mark.lng));
+  let shapes = [];
+  for (const mark of b.activeMarks[p]) shapes = addScent(shapes, toFeet(mark.lat, mark.lng)).shapes;
+  const raw = shapes.length ? clip(() => polygonClipping.union(...shapes.map(shapePoly)), []) : [];
+  const { scent, bowlAcres, blockedBy } = fillBowls(b, p, raw);
+  const region = b.regions[p].length && scent.length
+    ? clip(() => polygonClipping.intersection(b.regions[p], scent), []) : [];
+  b.shapes[p] = shapes;
+  b.raw[p] = raw;
+  b.scent[p] = scent;
+  b.bowl[p] = bowlAcres;
+  b.blocked[p] = blockedBy;
+  b.regions[p] = region;
+  b.boxes[p] = region.length ? bbox(region) : [];
+  b.fades.push({ t: m.t + SCENT_FADE_MS, player: p, name: m.name || 'Unnamed spot', acres: Math.max(0, before - acres(region)) });
+}
+
 // ---------- Weekly challenge ----------
 // First Monday 12:00 am (local time) strictly after time t
 function nextWeekEnd(t) {
@@ -547,11 +590,18 @@ function closeWeeks(b, t) {
   return done;
 }
 
-// Marks in time order (ties keep the order they were saved)
-const marksInTimeOrder = () => state.marks.map((m, i) => [m, i]).sort((x, y) => x[0].t - y[0].t || x[1] - y[1]).map(x => x[0]);
+// Replay marks and fade events in time order; marks at the same time keep their saved order.
 function rebuild(boardId) {
   const b = newBoard(boardId);
-  for (const m of marksInTimeOrder()) { closeWeeks(b, m.t); stepBoard(b, m); }
+  const events = state.marks.flatMap((m, i) => b.members.has(m.player) ? [
+    { t: m.t, order: i, kind: 'mark', mark: m },
+    { t: m.t + SCENT_FADE_MS, order: i, kind: 'fade', mark: m },
+  ] : []).filter(e => e.t <= now()).sort((a, c) => a.t - c.t || a.order - c.order || (a.kind === 'mark' ? -1 : 1));
+  for (const e of events) {
+    closeWeeks(b, e.t);
+    if (e.kind === 'mark') stepBoard(b, e.mark);
+    else fadeBoardMark(b, e.mark);
+  }
   closeWeeks(b, now());
   return boards[boardId] = b;
 }
@@ -575,12 +625,13 @@ function heldNow(lm) { return inMulti(toFeet(lm.lat, lm.lng), boards.global.regi
 
 // ---------- Actions ----------
 function addMark(player, lat, lng, extra = {}) {
+  tickClock();
   const m = { id: extra.id || uid(), player, lat, lng, t: extra.t ?? now(), name: extra.name || '', desc: extra.desc || '',
               hasPhoto: false, comments: [] };
   const latest = state.marks.reduce((t, x) => Math.max(t, x.t), -Infinity);
   state.marks.push(m);
   let info = null;
-  if (m.t < latest) { rebuildAll(); info = { losses: [], merged: false, bowlGain: 0, blockedBy: null }; }   // made earlier than other marks: replay
+  if (m.t < latest || m.t + SCENT_FADE_MS <= now()) { rebuildAll(); info = { losses: [], merged: false, bowlGain: 0, blockedBy: null }; }   // backdated or already faded: replay
   else for (const id of Object.keys(boards)) { closeWeeks(boards[id], m.t); const r = stepBoard(boards[id], m); if (id === board().id) info = r; }
   const unlocked = player === 'you' ? checkLandmarks() : [];
   save(); render();
@@ -599,20 +650,39 @@ function advanceDays(n) {
   save();
   return tickClock() || `Game clock moved ${n} days forward`;
 }
-function resetClock() { state.clockOffset = 0; rebuildAll(); save(); render(); return 'Game clock back to real time'; }
-// Close weeks that have ended on every board; announce them. Runs every minute and after advanceDays.
+function resetClock() { state.clockOffset = 0; lastClockTick = now(); rebuildAll(); save(); render(); return 'Game clock back to real time'; }
+// Process fades and week endings; runs every minute and after advanceDays.
 function tickClock() {
   if (!state) return '';
-  const t = now(), msgs = [];
+  const t = now(), previous = lastClockTick, weekMsgs = [], fadeMsgs = [];
+  const faded = state.marks.some(m => m.t + SCENT_FADE_MS > previous && m.t + SCENT_FADE_MS <= t);
+  if (faded) rebuildAll();
   for (const b of Object.values(boards)) {
-    for (const w of closeWeeks(b, t)) {
+    const newWeeks = faded ? b.weeks.filter(w => w.end > previous && w.end <= t) : closeWeeks(b, t);
+    for (const w of newWeeks) {
       const names = w.winners.map(id => id === 'you' ? 'You' : DEF[id].name).join(' and ');
-      if (w.winners.includes('you')) msgs.unshift(`${names} won the week of ${weekLabel(w.end)} in ${boardName(b.id)} with ${w.acres.toFixed(1)} acres!`);
-      else if (b.id === state.board) msgs.push(`${names} won the week of ${weekLabel(w.end)} in ${boardName(b.id)}.`);
+      if (w.winners.includes('you')) weekMsgs.unshift(`${names} won the week of ${weekLabel(w.end)} in ${boardName(b.id)} with ${w.acres.toFixed(1)} acres!`);
+      else if (b.id === state.board) weekMsgs.push(`${names} won the week of ${weekLabel(w.end)} in ${boardName(b.id)}.`);
     }
   }
-  if (msgs.length) { toast(msgs[0]); render(); }
-  return msgs.join(' ');
+  if (faded) {
+    for (const e of board().fades.filter(e => e.player === 'you' && e.t > previous && e.t <= t && e.acres >= MIN_ANNOUNCE_ACRES)) {
+      fadeMsgs.push(`Your scent faded at ${e.name}: −${e.acres.toFixed(1)} acres.`);
+    }
+  }
+  lastClockTick = t;
+  if (faded || weekMsgs.length) render();
+  else {
+    if (state.marks.some(m => markStatus(m, t).fading)) syncMarkers();
+  }
+  const status = sheet.mode === 'mark' && !sheet.edit ? $('sheet').querySelector('[data-mark-status]') : null;
+  const shownMark = status ? markById(sheet.arg) : null;
+  if (status && shownMark) status.textContent = markStatus(shownMark, t).text;
+  if (weekMsgs.length) {
+    toast(weekMsgs[0]);
+    if (fadeMsgs.length) setTimeout(() => toast(fadeMsgs[0]), 3300);
+  } else if (fadeMsgs.length) toast(fadeMsgs[0]);
+  return (weekMsgs.length ? weekMsgs : fadeMsgs).join(' ');
 }
 function addLandmarkFeet(name, eastFt, northFt) {
   const [lat, lng] = toLatLng([eastFt, northFt]);
@@ -743,6 +813,7 @@ function feedText(it) {
 // ---------- New game / test helpers ----------
 function newState(center, seed = true) {
   state = { center, started: Date.now(), clockOffset: 0, marks: [], ecosystems: [], board: 'global', territoryName: '', landmarks: [], unlocked: {} };
+  lastClockTick = now();
   if (seed) {
     let t = Date.now() - 72 * 3600e3;
     BOTS.forEach((d, i) => {
@@ -1009,6 +1080,7 @@ function markView(markId) {
     sheetHeader('', false),
     h('div', { class: 'pt' }, m.name || 'Unnamed spot'),
     h('div', { class: 'muted' }, h('span', { class: 'dot', style: `display:inline-block;margin-right:6px;background:${DEF[m.player].color}` }), `${DEF[m.player].name} · ${fmtTime(m.t)}`),
+    h('div', { class: 'muted mark-status', 'data-mark-status': markId }, markStatus(m).text),
     m.desc ? h('p', { class: 'desc' }, m.desc) : null,
     photo, head, list,
     h('div', { class: 'line' }, input, h('button', { class: 'btn', onclick: post }, 'Post')),
@@ -1163,10 +1235,13 @@ function ecosystemsView() {
 function iconFor(m) {
   const d = DEF[m.player], me = m.player === 'you', n = m.comments.length;
   const s = 28, dot = me ? 16 : 12, off = (s - dot) / 2;   // 28 px tap target around a small dot
+  const status = markStatus(m), stateClass = status.faded ? ' faded' : status.fading ? ' fading' : '';
+  const dotStyle = `left:${off}px;top:${off}px;width:${dot}px;height:${dot}px;background:${status.faded ? 'transparent' : d.color};` +
+    `border-color:${status.faded ? d.color : '#fff'};opacity:${status.opacity.toFixed(2)}`;
   return {
-    sig: `${m.hasPhoto}|${n}`,
+    sig: `${m.hasPhoto}|${n}|${status.faded ? 'faded' : status.opacity.toFixed(2)}`,
     icon: L.divIcon({ className: 'mk', iconSize: [s, s], iconAnchor: [s / 2, s / 2],
-      html: `<span class="mk-dot" style="left:${off}px;top:${off}px;width:${dot}px;height:${dot}px;background:${d.color}"></span>` +
+      html: `<span class="mk-dot${stateClass}" style="${dotStyle}"></span>` +
             `${n ? `<span class="mk-b">${n}</span>` : ''}${m.hasPhoto ? '<span class="mk-b cam">📷</span>' : ''}` }),
   };
 }
