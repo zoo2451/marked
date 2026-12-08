@@ -1,11 +1,13 @@
 # Animal Kingdom: Spec
 
 > **Status:** Animal Kingdom spec proposed by Charlie Wilson and agreed by Caleb Chandler on 2026-12-03. Caleb then added location tracking, the "Mark your territory" flow, the Feed, a welcome screen, and a phone-first layout, and fixed marker drift and accidental map-click marks.
+>
+> **Proposal, 2026-12-07, Charlie Wilson (branch `scent-circles`), waiting for Caleb's agreement:** scent circles replace the convex hull; circles that touch merge, up to a half-mile cap; the olfactory bowl bonus; marks fade after 7 days; parties are renamed ecosystems and each runs a weekly challenge, with weekly wins in Stats; dark mode. This changes the Calculations section and several of Caleb's features (capture rule, map design, Stats), so nothing is built until he agrees. The known answers below were computed with a script that applies these rules using the same polygon-clipping library and rounding as the app.
 
 ## Purpose
-A location game in the style of check-in map apps: every time you pee somewhere, you drop a mark on a map, like an animal marking its territory. Three marks claim a territory, the smallest shape that encloses all your marks, and you give it a name. Each mark can have its own name, a description and a photo, and players can comment on each other's marks. Mark over another player's land and you take it from them. Play against everyone at once (Global) or in a party with only the people you pick. A Stats screen shows your records, every capture, and the landmarks you've claimed. The app turns the geometry behind surveying and land parcels (convex hulls, polygon area and perimeter, polygon clipping, point-in-polygon tests) into a game.
+A location game in the style of check-in map apps, built on **olfactory territoriality**: animals hold a range by scent-marking it, and the range lasts only as long as the scent is fresh. Every time you pee somewhere, you drop a mark on a map. Each mark gives off a scent circle; circles that touch merge into one bigger circle, and a closed ring of scent (the olfactory bowl) claims everything inside it. Marks fade after 7 days, so land has to be kept up, not just taken once. Marks are the game's **semiochemical communication**: they are the signal other players read to know who holds the ground, and they also carry a name, a description, a photo and comments. Mark over another player's land and you take it from them. Play against everyone at once (Global) or in an ecosystem with only the players you pick; each ecosystem crowns a winner every week. A Stats screen shows your records, every capture, your weekly wins and the landmarks you've claimed. The app turns the geometry behind surveying and land parcels (circles, smallest enclosing circles, polygon area and perimeter, polygon clipping, point-in-polygon tests) into a game.
 
-**First version in two sentences:** Drop marks on a map; once you have three, the app draws your named territory, reports its area in acres, and cuts it out of any other player's land it covers. You can make parties that only include certain players, and a Stats screen shows records, capture history, and landmark achievements.
+**First version in two sentences:** Each mark claims a 1,000 ft scent circle, touching circles merge into bigger ones up to a half-mile radius, and a closed ring of circles claims the land inside; the app shows your named territory in acres and cuts it out of any other player's land it covers. Marks fade after a week, and each ecosystem (a group of players you pick) holds a weekly challenge whose wins go into your Stats.
 
 ## Users
 College students playing with friends, on a phone or laptop. They know how to use a map app; they know nothing about geometry and don't need to.
@@ -17,9 +19,9 @@ College students playing with friends, on a phone or laptop. They know how to us
 | Mark your territory | big button. Puts a draft pin at your tracked location, or at the map center if location is off. Drag the pin, or tap the map, to move it anywhere (no distance limit). Save creates the mark; Cancel discards it. Tapping the map never creates a mark | latitude, longitude; time = when you press Save |
 | Remove mark | click one of your marks → "Remove mark" | — |
 | Territory name | asked on the welcome screen at first start; editable any time from the ✎ next to it in the card | 1–30 characters, trimmed; blank means "Your territory" |
-| Board | dropdown in the card, and Open in Parties | "Global" or one of your parties |
-| New party | Parties screen: name plus checkboxes of players | name 1–30 characters; at least 1 other player |
-| Delete party | Parties screen, with a confirm dialog | — |
+| Board | dropdown in the card, and Open in Ecosystems | "Global" or one of your ecosystems |
+| New ecosystem | Ecosystems screen: name plus checkboxes of players | name 1–30 characters; at least 1 other player |
+| Delete ecosystem | Ecosystems screen, with a confirm dialog | — |
 | Mark name | text box in the mark popup, optional | 0–40 characters, trimmed; blank shows "Unnamed spot" |
 | Mark description | text box in the mark popup, optional | 0–280 characters |
 | Mark photo | "Add photo" in the mark popup, optional; one photo per mark | JPEG, PNG, WebP or HEIC image up to 10 MB; anything else is rejected with a message. HEIC works only in browsers that can open it (Safari); elsewhere the message suggests a JPEG |
@@ -37,28 +39,47 @@ All constants are named at the top of the script with their units.
 **Projection.** Convert latitude/longitude to flat feet east (x) and north (y) of the starting point, so distances and areas are correct at city scale:
 `y = (lat − start lat) × 362,664 ft/°`, `x = (lng − start lng) × 365,223 ft/° × cos(start latitude)`.
 
-**Hull.** With fewer than 3 marks, or when all marks fall on one line (hull area under 1 ft²), a player has no hull. Otherwise the hull is the convex hull of all the player's marks (Andrew's monotone chain).
+*Proposed 2026-12-07 by Charlie Wilson, waiting for Caleb Chandler's agreement: scent circles, merging, the olfactory bowl, scent fade, ecosystems and weekly challenges replace the hull and the hull-based capture rule. Removed rules, for the record: the convex hull (3 marks needed for any land) and "claimed land = hull growth plus the part of the hull within 600 ft of the new mark".*
 
-**Boards.** A board is a set of players who compete for land. Global contains every player. Each party is a board containing you and the players you picked. A mark is one real event, so it counts on every board its player belongs to. Territories, captures and records are separate on each board.
+**Scent circle.** Each active mark gives off a scent circle of radius 1,000 ft (`SCENT_RADIUS_FT`), which is 72.0 acres on its own. One mark is enough to hold land. Every circle is drawn and measured as a regular 64-sided polygon (`CIRCLE_SIDES`) with its corners on the circle, so its area is 0.16% less than a true circle's.
 
-**Capture.** Each board is built by replaying its members' marks in the order they were made. At each mark, if that player has a hull:
-1. **Claimed land.** On the player's first hull, the whole hull. After that: the land the hull grew by (new hull minus the hull before this mark), plus the part of the new hull within 600 ft of the new mark. "Within 600 ft" uses a regular 64-sided polygon of radius 600 ft centered on the mark.
-2. The claimed land is added to the player's territory on that board.
-3. The claimed land is cut out of every other member's territory on that board (polygon difference). The land cut out is the amount captured from each player.
+**Merging.** Two circles touch when the distance between their centers is at most the sum of their radii. A player's circles are built by going through their active marks in the order they were made. Each new mark starts as its own circle, then:
+1. Find every circle of that player that the new circle touches.
+2. Try merging it with all of them at once: the merged circle is the smallest circle that encloses every circle involved. All base circles have the same radius, so this is the smallest circle around their marks (smallest enclosing circle of points) with 1,000 ft added to its radius. For two single marks, its diameter runs from the far edge of one circle to the far edge of the other.
+3. If the merged radius is at most 2,640 ft (half a mile, `MERGE_CAP_FT`; 502.7 acres), the merge happens. If not, try merging with each touched circle alone and take the smallest result that fits the cap. If none fits, the new circle stays separate. Separate circles can still touch and overlap.
+4. If the merged circle now touches more circles, repeat from step 1.
 
-Territories on a board never overlap. A cut territory can be concave, have holes, or be split into pieces. Land someone cuts out of yours stays theirs until you mark within 600 ft of it or your hull grows over it; a new mark far away doesn't bring it back. Players who aren't members of a board can't take land on it.
+Merging rewards keeping your marks together, and the cap stops a line of marks from snowballing into one giant circle: three marks 2,000 ft apart in a line give one 2,000 ft circle plus a separate 1,000 ft circle (360.0 acres), not one 3,000 ft circle.
+
+**Olfactory bowl bonus.** The land a player's circles cover is the union of their circles. If that union fully surrounds an area (a hole in the union) of at least 1.0 acre (`BOWL_MIN_ACRES`), the player has a scent ring around it, and the hole is added to their land unless it is contested. A hole is contested when any other board member has an active mark inside it. A contested hole stays outside the player's land. Bowls are checked only when the player marks (see Capture), so if the blocking mark fades or is removed, the bowl fills at the player's next mark.
+
+**Scent fade.** A mark is active for 7 days (`SCENT_FADE_DAYS` × 24 h) after it was made, then it fades: it stops counting for circles, merging, bowls and contested holes. Like a real scent, the signal decays. Faded marks stay on the map, drawn hollow, with their name, photo and comments; they still count toward "marks made" in records. On the map, a mark's dot gets lighter over its last 2 days (`SCENT_WARN_DAYS`) to warn that its land is about to go.
+
+**Boards.** A board is a set of players who compete for land. Global contains every player. Each ecosystem is a board containing you and the players you picked. A mark is one real event, so it counts on every board its player belongs to. Territories, captures, records and weekly challenges are separate on each board.
+
+**Capture (last mark wins).** Each board is built by replaying, in time order, its members' marks and the moments their marks fade. At each mark, for the player who made it:
+1. **Scent area.** Rebuild that player's circles from their active marks (Merging), take the union, and add uncontested bowls.
+2. **Claimed land.** The scent area minus the scent area the player had after their previous mark or fade (new land), plus the part of the scent area inside the circle that now contains the new mark (so a fresh mark always reasserts its own circle, merged or not).
+3. The player's territory becomes (their territory ∩ their scent area) ∪ the claimed land.
+4. The claimed land is cut out of every other member's territory on that board (polygon difference). The land cut out is the amount captured from each player.
+
+At each fade, the owner's scent area is rebuilt without that mark, and their territory becomes their territory ∩ the new scent area. The land they lose goes to no one; nobody captures it.
+
+Territories on a board never overlap. A cut territory can be concave, have holes, or be split into pieces. Land someone cuts out of yours stays theirs until one of your marks claims it again under step 2, or until the scent that holds it fades. Players who aren't members of a board can't take land on it.
 
 **Rounding.** Before and after each clipping step, polygon corners are rounded to a 0.5 ft grid and pieces or holes under 25 ft² are dropped. Without this, the clipping library fails on long games. Rounding can leave overlaps under 0.05 acres along shared borders, which is below the 0.1 acre the app displays.
 
-*Proposed 2026-12-03 by Caleb Chandler and approved by Charlie Wilson: claimed land is only the hull's growth plus land within 600 ft of the new mark (previously the player's whole hull), with rounding.*
+**Remove a mark.** Every board the player belongs to is rebuilt by replay as if that mark had never been made.
 
-**Remove a mark.** Every board the player belongs to is rebuilt by replay as if that mark had never been made. *(Replaces the previous rule, which kept your remaining land and gave the rest to no one.)*
+**Weekly challenge.** Every board (Global and each ecosystem) runs a challenge each week, from Monday 12:00 am to Sunday 11:59:59 pm local time. The winner is the member holding the most acres on that board at the moment the week ends; ties share the win. A week counts if the board exists when the week ends and at least one member holds land then. Results are found by replaying the board up to each week's end, so removing a mark can change a past week's result, the same way it changes records.
 
 **Area.** Shoelace formula on each outer ring minus its holes, in ft², divided by 43,560 ft²/acre. Shown to 0.1 acre.
 
 **Perimeter.** Sum of the lengths of every ring (outer edges and holes) of your territory, in ft. Shown to the nearest 10 ft.
 
-**Records (per board, computed during replay).** Current acres; largest territory ever, in acres; acres won (total captured from others); acres lost (total captured from you); number of your marks.
+**Records (per board, computed during replay).** Current acres; largest territory ever, in acres; acres won (total captured from others); acres lost (total captured from you); number of your marks (made, and active now); bowls closed.
+
+**Weekly wins.** Every week you won on any board: the week (e.g. "Week of Dec 7"), the board's name, and your acres at the end of the week. The total number of weekly wins is also shown.
 
 **Capture history (per board).** Every capture that involves you, as it happens in the replay: time of the mark, who took how many acres from whom. Captures under 0.05 acres are left out.
 
@@ -68,32 +89,36 @@ Territories on a board never overlap. A cut territory can be concave, have holes
 
 **Simulated players.** Jake, Maria, Tyler, Priya and Sam. On a new game, each gets 3–5 marks within 2,000 ft east and north of a point 2,600 ft from the start (spread evenly around it), made in that order. Every 25 seconds, one random simulated player adds a mark: 40% of the time within 1,000 ft east and north of one of your marks, otherwise within 2,500 ft of the center of their own marks. Each simulated mark gets a name drawn at random from a list of made-up spot names (e.g. "Behind the Library") and no photo.
 
-**Simulated comments.** On each 25-second tick, after the mark, there is a 30% chance that a random simulated player comments on one of your marks, picked at random. The comment is drawn from a list of canned lines (e.g. "Bold choice of spot."). Comments from a player who isn't in the selected party are still shown, since a mark belongs to every board.
+**Simulated comments.** On each 25-second tick, after the mark, there is a 30% chance that a random simulated player comments on one of your marks, picked at random. The comment is drawn from a list of canned lines (e.g. "Bold choice of spot."). Comments from a player who isn't in the selected ecosystem are still shown, since a mark belongs to every board.
 
 **Photos.** Before saving, a photo is resized so its longest side is at most 1,024 px (keeping its proportions) and saved as a JPEG at quality 0.8 (on a 0–1 scale). Smaller photos are not enlarged.
 
 **Mark details and the game.** Names, descriptions, photos and comments never affect territory, capture or records. Removing a mark also deletes its photo and comments.
 
 ## Outputs
-- Full-screen map of the selected board. Each member's territory is a shaded polygon in their color, with a hover tooltip showing the territory name, the player, and the area in acres. Marks are dots; a mark with a photo has a small camera badge, and one with comments shows a comment count. Landmarks are small flags, filled in once you've unlocked them. Your live location is a blue dot with a pale circle showing its accuracy; the card shows the accuracy in ft, or "Location off".
-- Card: app name, board selector, your territory name with ✎, your acres, marks, acres taken, location status, the "Mark your territory" button, and links to Feed, Stats and Parties. On wide screens the card also shows the leaderboard for that board, ranked by acres.
-- A short message after each mark about that mark only, for the selected board: "You took 8.6 acres from Jake.", "Jake took 2.3 acres from you.", "Landmark unlocked: Squirrel HQ!", "Marked. 1 more to claim land.", or a warning that your marks are in a line.
-- Stats screen, personal and always for the Global board (whatever board the map shows): your records, your capture history, and landmarks (unlocked count out of 8, each with its unlock time and whether you hold it now). No other players' rankings.
-- Leaderboards in the Parties screen: one for Global and one under each party, ranked by acres.
-- Feed for the selected board, newest first, up to 100 items: marks made by its members (with the mark's name and photo thumbnail), comments, every capture between any two members of 0.05 acres or more (e.g. "Maria took 3.2 acres from Jake"), and your landmark unlocks. Each item shows its time.
+- Full-screen dark map of the selected board. Each member's territory is a shaded polygon in their color, with a hover tooltip showing the territory name, the player, and the area in acres. Marks are dots; active marks are solid and get lighter in their last 2 days, faded marks are hollow; a mark with a photo has a small camera badge, and one with comments shows a comment count. The mark details sheet shows "Fades in N days" or "Faded". Landmarks are small flags, filled in once you've unlocked them. Your live location is a blue dot with a pale circle showing its accuracy; the card shows the accuracy in ft, or "Location off".
+- Card: app name, board selector, your territory name with ✎, your acres, marks, acres taken, location status, the "Mark your territory" button, and links to Feed, Stats and Ecosystems. On wide screens the card also shows the leaderboard for that board, ranked by acres.
+- A short message after each mark about that mark only, for the selected board: "You took 8.6 acres from Jake.", "Jake took 2.3 acres from you.", "Your scent circles merged.", "Olfactory bowl closed: +348.0 acres!", "Bowl blocked: Jake has a mark inside.", "Landmark unlocked: Squirrel HQ!", or "Marked."
+- A message when one of your marks fades and you lose land: "Your scent faded at Behind the Library: −72.0 acres."
+- A message when a week ends: "You won the week of Dec 7 in Roommates with 288.0 acres!" or "Maria won the week of Dec 7 in Global."
+- Stats screen, personal and always for the Global board (whatever board the map shows): your records, your capture history, your weekly wins (from every board), and landmarks (unlocked count out of 8, each with its unlock time and whether you hold it now). No other players' rankings.
+- Leaderboards in the Ecosystems screen: one for Global and one under each ecosystem, ranked by acres, each with a countdown to the end of the week and last week's winner.
+- Feed for the selected board, newest first, up to 100 items: marks made by its members (with the mark's name and photo thumbnail), comments, every capture between any two members of 0.05 acres or more (e.g. "Maria took 3.2 acres from Jake"), bowls closed, weekly winners, and your landmark unlocks. Each item shows its time.
 
 ## Screens
 Designed for phones first (one hand, buttons at least 44 px tall); on wide screens the same screens appear as side panels.
 1. **Welcome (first start only).** Explains the game in two lines, asks you to name your territory, and has a Start button. Start asks for location permission and starts the game at your location (BYU campus if it's unavailable).
-2. **Map (main screen).** A light, minimal full-screen map that follows your blue location dot until you drag it. On phones the card sits at the bottom; on wide screens it floats at the top left. A round Locate button sits above the card at the right.
+2. **Map (main screen).** A dark, minimal full-screen map that follows your blue location dot until you drag it. On phones the card sits at the bottom; on wide screens it floats at the top left. A round Locate button sits above the card at the right.
 3. **New mark.** After "Mark your territory": a draggable pin appears and a sheet slides up from the bottom (half the screen on phones, so the pin stays visible) with Name, Description, Add photo, Save and Cancel, plus the hint "Drag the pin or tap the map to adjust." The map zooms in on the pin.
 4. **Mark details.** Tap any mark to open its sheet: name, player, date and time, description, photo (tap for full size), comments oldest first with author and time, and a comment box with Post. Your own marks also have Edit and Remove mark; removing asks for confirmation if the mark has a photo or comments.
 5. **Feed.** A sheet listing what's happening on the selected board. Tapping an item closes the sheet, flies the map to that mark and opens its details.
-6. **Stats.** A personal sheet with three sections, always for Global: Records, Capture history (newest first), Landmarks. No board selector and no leaderboard.
-7. **Parties.** A sheet that starts with the Global leaderboard (with Open), then lists your parties, each with its members, its own leaderboard, Open and Delete, then a "New party" form (name plus player checkboxes). Creating a party switches the map to it.
+6. **Stats.** A personal sheet with four sections, always for Global: Records, Weekly wins (newest first), Capture history (newest first), Landmarks. No board selector and no leaderboard.
+7. **Ecosystems.** A sheet that starts with the Global leaderboard (with Open), then lists your ecosystems, each with its members, its own leaderboard, the week's countdown, last week's winner, Open and Delete, then a "New ecosystem" form (name plus player checkboxes). Creating an ecosystem switches the map to it.
+
+**Dark mode.** Every screen uses a dark theme: near-black panels and sheets (#111827-style), light text, and the map tiles shown dark. Player colors stay bright so territories stand out, and text keeps a contrast ratio of at least 4.5:1.
 
 ## Platform and structure
-Web app: one `index.html` file (HTML, CSS, JavaScript) published with GitHub Pages. Libraries load from a CDN: Leaflet for the map, with OpenStreetMap tiles (no API key) shown in light gray, and polygon-clipping for cutting territories. Game state (marks and their names, descriptions and comments, territory names, parties, landmarks) is saved in the browser's localStorage. Photos are saved in the browser's IndexedDB, which holds far more than localStorage's roughly 5 MB, so photos can't crowd out the game. All user text is shown as plain text, never as HTML. Territories are rebuilt from marks by replay and cached until marks or parties change. If location is unavailable, the game starts at BYU campus. Location tracking needs HTTPS, which GitHub Pages provides, and only runs while the page is open.
+Web app: one `index.html` file (HTML, CSS, JavaScript) published with GitHub Pages. Libraries load from a CDN: Leaflet for the map, with OpenStreetMap tiles (no API key) turned dark with a CSS filter (invert, hue-rotate 180°, grayscale), and polygon-clipping for circles and cutting territories. (CARTO's dark tiles were not used: CARTO now needs an API key, which is why the app moved to OpenStreetMap.) Game state (marks and their names, descriptions and comments, territory names, ecosystems, landmarks) is saved in the browser's localStorage. Photos are saved in the browser's IndexedDB, which holds far more than localStorage's roughly 5 MB, so photos can't crowd out the game. All user text is shown as plain text, never as HTML. Territories are rebuilt from marks by replay and cached until marks or ecosystems change, or a mark fades or a week ends (checked once a minute while the page is open, and on load). If location is unavailable, the game starts at BYU campus. Location tracking needs HTTPS, which GitHub Pages provides, and only runs while the page is open.
 ```
 marked/
   index.html
@@ -105,12 +130,15 @@ marked/
 ```
 
 ## Out of scope
-- Real multiplayer, accounts, or a server. Other players are simulated in the browser, and parties exist only on your device.
+- Real multiplayer, accounts, or a server. Other players are simulated in the browser, and ecosystems exist only on your device.
+- Territory grids based on hexagons or real property lines (both considered on 2026-12-07 and dropped in favor of scent circles).
+- Refreshing a mark's scent without making a new mark, or changing the 7-day fade per mark.
+- Prizes or rewards for weekly wins beyond the Stats record.
 - Checking that a mark was really made at the user's location.
 - Battles or other ways to win land back except by marking.
 - Real-world landmarks from map data (landmarks are made-up names at random points).
-- Landmarks on party boards (Global only).
-- Parties that include other parties, or parties without you in them.
+- Landmarks on ecosystem boards (Global only).
+- Ecosystems that include other ecosystems, or ecosystems without you in them.
 - Real people commenting, or anyone else seeing your photos: comments from others are simulated, and everything stays on your device.
 - More than one photo per mark, video, or editing photos (crop, filters).
 - Editing or deleting other players' marks or comments, replying to comments, or likes.
@@ -119,65 +147,86 @@ marked/
 - Limiting how far the pin can be dragged (the team chose no limit).
 
 ## Validation plan
-Use the browser console (F12). `blankGame()` clears all marks, parties and landmarks, and pauses simulated players. `addMarkFeet(player, east, north)` places a mark that many feet east and north of the start point; player is `'you'`, `'jake'`, `'maria'`, `'tyler'`, `'priya'` or `'sam'`. `addLandmarkFeet(name, east, north)` places a landmark. `simulateComment()` makes a random simulated player comment on one of your marks right away. `pauseFriends(false)` turns simulated players back on. Read acres from the card, the leaderboard, the tooltips and the Stats screen. Unless a case names a party, read the Global board.
+Use the browser console (F12). `blankGame()` clears all marks, ecosystems, weekly wins and landmarks, resets the game clock, and pauses simulated players. `addMarkFeet(player, east, north, daysAgo)` places a mark that many feet east and north of the start point, made `daysAgo` days ago (default 0, now); player is `'you'`, `'jake'`, `'maria'`, `'tyler'`, `'priya'` or `'sam'`. `advanceDays(n)` moves the game clock forward n days, so marks fade and weeks end as if that time had passed. `resetClock()` puts the game clock back to the real time. `addLandmarkFeet(name, east, north)` places a landmark. `simulateComment()` makes a random simulated player comment on one of your marks right away. `pauseFriends(false)` turns simulated players back on. Read acres from the card, the leaderboard, the tooltips and the Stats screen. Unless a case names an ecosystem, read the Global board.
 
-### Geometry (known answers)
-Start each group with `blankGame()`.
+### Scent circles and merging (known answers)
+Start each case with `blankGame()`. Areas are for 64-sided circles, as the app draws them.
 | # | Marks (ft east, ft north) | Expected |
 |---|---|---|
-| G1 | you: (0,0), (0,1000) | no territory; "Marked. 1 more to claim land." |
-| G2 | add you: (1000,0) | right triangle, 11.5 acres (500,000 ft²); perimeter 3,410 ft |
-| G3 | add you: (200,200) | inside the triangle; still 11.5 acres |
-| G4 | add you: (1000,1000) | square, 23.0 acres (1,000,000 ft²); perimeter 4,000 ft |
-| G5 | new game; you: (0,0), (500,500), (1000,1000) | in a line: no territory, line warning, no crash |
-| G6 | new game; you: (0,0) three times | no territory, no crash |
-| G7 | new game; you: (0,0), (1000,0), (0,1000), then remove one | territory disappears; 0.0 acres |
+| S1 | you: (0,0) | one circle, 72.0 acres; perimeter 6,280 ft; "Marked." |
+| S2 | you: (0,0), (3000,0) | circles don't touch (3,000 ft > 2,000 ft): two circles, 144.0 acres, 2 pieces |
+| S3 | you: (0,0), (2000,0) | circles just touch: one merged circle centered at (1000,0), radius 2,000 ft, 288.0 acres; "Your scent circles merged." |
+| S4 | you: (0,0), (1000,0) | overlapping: one merged circle, radius 1,500 ft, 162.0 acres |
+| S5 | you: (0,0), (2000,0), (4000,0) | merging the third would make a 3,000 ft radius, over the 2,640 ft cap: the 2,000 ft circle plus a separate 1,000 ft circle touching it, 360.0 acres, 2 pieces |
+| S6 | you: (0,0), (0,1000), (1000,0), (200,200), (1000,1000) | all five merge into one circle of radius 1,707 ft around (500,500): 209.8 acres after the 3rd mark, still 209.8 after the 4th and 5th |
+| S7 | you: (0,0) three times | one circle, 72.0 acres, no crash |
+| S8 | you: (0,0), (2000,0), then remove (2000,0) | back to one circle, 72.0 acres |
 
-### Capture and replay (known answers)
+### Olfactory bowl (known answers)
+Run after `blankGame()`. The ring is 14 marks spaced evenly on a circle of radius 4,000 ft around (0,0): (4000,0), (3604,1736), (2494,3127), (890,3900), (−890,3900), (−2494,3127), (−3604,1736), (−4000,0), (−3604,−1736), (−2494,−3127), (−890,−3900), (890,−3900), (2494,−3127), (3604,−1736).
+| # | Action | Expected |
+|---|---|---|
+| B1 | you: the 14 ring marks in that order | 1,559.5 acres after the 13th mark (the ring is still open); the 14th closes it: "Olfactory bowl closed: +348.0 acres!", you 2,077.2 acres, 1 piece with no hole; bowls closed 1 |
+| B2 | new game; jake: (0,0); then you: the 14 ring marks | Jake's mark is inside the ring, so the bowl is blocked: "Bowl blocked: Jake has a mark inside."; you 1,729.2 acres with a hole; Jake keeps 72.0 |
+| B3 | after B2, `advanceDays(8)` | all marks fade, so everyone has 0.0 acres |
+| B4 | new game; jake: (0,0) made 6 days ago; you: the 14 ring marks; `advanceDays(1.5)` | Jake's mark fades and his land goes to no one; you still 1,729.2 acres (a fade never gives anyone land) |
+| B5 | after B4, you: (4000,0) again | the hole is no longer contested, so this mark closes the bowl: "Olfactory bowl closed: +348.0 acres!"; you 2,077.2 acres |
+
+### Capture, last mark wins (known answers)
 Run in order after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
-| C1 | jake: (0,0), (1000,0), (1000,1000), (0,1000) | Jake 23.0 acres |
-| C2 | you: (500,0), (1500,0), (1500,1000), (500,1000) | You 23.0 acres; Jake 11.5; acres won 11.5. The 3rd mark takes 2.9 acres and the 4th shows "You took 8.6 acres from Jake." |
-| C3 | jake: (2000,500) | Jake claims only his new wedge: Jake 23.0 acres (2 pieces); you 14.3 (3 pieces touching at corners); "Jake took 8.6 acres from you."; acres lost 8.6 |
-| C4 | you: (1000,500) | the wedge is within 600 ft of this mark, so you take it back: "You took 8.6 acres from Jake."; you 23.0 acres; Jake 14.3 |
-| C5 | check no overlap | You + Jake = 37.3 acres, the area of the two hulls combined |
-| C6 | remove your mark at (1500,1000) | replayed without it: You 11.5 acres (triangle); Jake 23.9 |
-| C7 | Stats after C6 | largest ever 11.5 (the 23.0 square never happened in the replay); capture history, oldest first: you took 8.6 acres from Jake, Jake took 1.9 from you, you took 1.9 from Jake |
+| K1 | jake: (0,0) | Jake 72.0 acres |
+| K2 | you: (1500,0) | your circle overlaps his: "You took 10.4 acres from Jake."; you 72.0; Jake 61.7 |
+| K3 | jake: (−200,0) | his marks merge into a 1,100 ft circle, which contains his new mark, so he takes the overlap back: "Jake took 10.6 acres from you."; Jake 87.1; you 61.4 |
+| K4 | check no overlap | you + Jake = 148.5 acres, the area of the two circles combined |
+| K5 | remove Jake's mark at (−200,0) | replayed without it: back to K2, you 72.0, Jake 61.7 |
+| K6 | Stats after K5 | largest ever 72.0; capture history: you took 10.4 acres from Jake |
 
-### Rejoining cut-off land (known answers)
-Run in order after `blankGame()`.
+### Scent fade (known answers)
+Run each after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
-| R1 | you: (0,0), (1000,0), (1000,1000), (0,1000); then jake: (700,700), (1400,700), (1400,1200), (700,1200) | your dot at (1000,1000) is inside Jake's land; you 20.9 acres; Jake 8.0 |
-| R2 | you: (−2000,0) (far from the cut-off dot) | your hull grows: you 43.8 acres; Jake still 8.0; no capture message |
-| R3 | you: (900,900) (141 ft from the cut-off dot) | "You took 2.1 acres from Jake."; you 45.9; Jake 6.0; the dot is back inside your land |
+| SF1 | you: (0,0) made 8 days ago | the mark is drawn hollow; you 0.0 acres; its sheet says "Faded" |
+| SF2 | you: (0,0) made 6 days ago, (3000,0) now; then `advanceDays(1.5)` | 144.0 acres, then 72.0; "Your scent faded at Unnamed spot: −72.0 acres." |
+| SF3 | you: (0,0) made 6 days ago, (2000,0) now; then `advanceDays(1.5)` | 288.0 acres (merged), then the merged circle breaks up and only the (2000,0) circle stays: 72.0 |
+| SF4 | jake: (0,0) made 6 days ago; you: (1500,0) now; then `advanceDays(1.5)` | Jake 61.7 and you 72.0, then Jake 0.0 and you 72.0 (faded land goes to no one; you don't gain) |
+| SF5 | you: (0,0) made 5.5 days ago | the dot is lighter than a fresh mark's; the sheet says "Fades in 1 day" |
+
+### Weekly challenge
+Run after `blankGame()`.
+| # | Action | Expected |
+|---|---|---|
+| WK1 | you: (0,0), (2000,0); jake: (6000,0); `advanceDays(7)` | exactly one week ends: "You won the week of … in Global with 288.0 acres!"; Stats → Weekly wins lists it, total 1; the Feed shows the winner |
+| WK2 | create ecosystem "Roommates" with Jake; jake: (6000,1000), (6000,−1000); `advanceDays(7)` | in Roommates Jake wins with his merged circle (288.0 acres, more than your 0.0 after your marks faded); Global's winner is also Jake |
+| WK3 | two players tie on acres at the week's end | both are listed as winners |
+| WK4 | a board where nobody holds land when the week ends | no winner recorded for that week |
 
 ### Records and names
-- N1: After G4, Stats shows current 23.0 acres, perimeter 4,000 ft, largest ever 23.0 acres, and 5 marks.
-- N5: Switch the map to a party, then open Stats → it still shows your Global records; there's no board selector and no leaderboard.
+- N1: After S6, Stats shows current 209.8 acres, perimeter 10,720 ft, largest ever 209.8 acres, and 5 marks.
+- N5: Switch the map to an ecosystem, then open Stats → it still shows your Global records; there's no board selector and no leaderboard.
 - N2: Name your territory "North Campus" → the tooltip, leaderboard and Stats all show "North Campus".
 - N3: Name it `<b>hi</b>` → shown as the literal text, not bold.
 - N4: A 40-character name is cut to 30; a blank name shows "Your territory".
 
-### Parties
+### Ecosystems
 Run in order after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
-| P1 | jake: (0,0), (1000,0), (1000,1000), (0,1000); maria: (500,0), (1500,0), (1500,1000), (500,1000) | Global: Jake 11.5 acres, Maria 23.0 |
-| P2 | create party "Roommates" with Jake only | map switches to Roommates; only you and Jake appear; Jake 23.0 (Maria can't take land here) |
-| P3 | you: (900,0), (1100,0), (1100,1000), (900,1000) | Roommates: you 4.6, Jake 20.7 (you only cover 100 ft of his square). Global: you 4.6, Jake 11.5, Maria 18.4 |
-| P4 | maria: (3000,0), (3000,500), (3500,0) | Roommates unchanged; Global shows Maria's new land |
-| P5 | delete Roommates | the party is gone, the map returns to Global, and Global is unchanged |
-| P6 | try to create a party with no other players checked, or no name | blocked, with a message saying why |
-| P7 | open Parties with one party | Global leaderboard (all 6 players) at the top; the party shows only its members, ranked by that party's acres |
+| P1 | jake: (0,0), (1000,0), (1000,1000), (0,1000); maria: (500,0), (1500,0), (1500,1000), (500,1000) | Global: Jake 35.4 acres, Maria 209.8 (each square of marks merges into a 1,707 ft circle) |
+| P2 | create ecosystem "Roommates" with Jake only | map switches to Roommates; only you and Jake appear; Jake 209.8 (Maria can't take land here) |
+| P3 | you: (900,0), (1100,0), (1100,1000), (900,1000) | Roommates: you 164.2, Jake 60.9. Global: you 164.2, Jake 35.4, Maria 43.5 |
+| P4 | maria: (3000,0), (3000,500), (3500,0) | Roommates unchanged. Global: her (3000,0) mark merges with her circle, and the bigger circle covers all your land: "Maria took 164.2 acres from you."; Maria 479.7, Jake 32.2, you 0.0 |
+| P5 | delete Roommates | the ecosystem is gone, the map returns to Global, and Global is unchanged |
+| P6 | try to create an ecosystem with no other players checked, or no name | blocked, with a message saying why |
+| P7 | open Ecosystems with one ecosystem | Global leaderboard (all 6 players) at the top; the ecosystem shows only its members, ranked by that ecosystem's acres, with the week's countdown |
 
 ### Landmarks
 Run in order after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
 | L1 | `addLandmarkFeet('Test Rock', 700, 300)`; you: (0,0), (1000,0), (1000,1000) | "Landmark unlocked: Test Rock!"; Stats: 1 of 1 unlocked, held now |
-| L2 | jake: (0,0), (1000,0), (1000,1000), (0,1000) | Test Rock still unlocked, but not held now |
+| L2 | jake: (0,0), (1000,0), (1000,1000), (0,1000) | Jake's merged circle covers Test Rock: still unlocked, but not held now |
 | L3 | new game (Reset) | exactly 8 landmarks, all names different, all within 1 mile of the start |
 | L4 | a landmark inside a hole in your territory | not held |
 
@@ -200,7 +249,7 @@ Run in order after `blankGame()`.
 | M14 | Remove a mark with a photo and 2 comments | confirm dialog; the photo and comments are gone after reload too |
 | M15 | Reload | names, descriptions, photos and comments all still there |
 | M16 | Add photos to 30 marks, then reload | all 30 still load; the game still saves new marks (no storage-full error) |
-| M17 | Switch to a party that doesn't include Jake, then open your mark that Jake commented on | Jake's comment is still shown |
+| M17 | Switch to an ecosystem that doesn't include Jake, then open your mark that Jake commented on | Jake's comment is still shown |
 
 ### Welcome, location and marking
 Test on a phone with the live site, plus a laptop.
@@ -227,14 +276,14 @@ Test on a phone with the live site, plus a laptop.
 Run after `blankGame()`.
 | # | Action | Expected |
 |---|---|---|
-| F1 | jake square (0,0)–(1000,1000); maria square (500,0)–(1500,1000) | Feed has 10 items, newest first: Maria took 8.6 acres from Jake; Maria's 4th mark; Maria took 2.9 acres from Jake; Maria's 3rd, 2nd and 1st marks; Jake's 4 marks. Each capture is listed just above the mark that caused it |
+| F1 | jake square (0,0)–(1000,1000); maria square (500,0)–(1500,1000) | Feed has 11 items, newest first: Maria's 4th mark; Maria took 42.4 acres from Jake; Maria's 3rd mark; Maria took 60.0 acres from Jake; Maria's 2nd mark; Maria took 72.0 acres from Jake; Maria's 1st mark; Jake's 4 marks. Each capture is listed just above the mark that caused it |
 | F2 | Post a comment on one of Jake's marks; run `simulateComment()` | both comments appear at the top |
 | F3 | Unlock a landmark | "You unlocked …" appears |
 | F4 | Tap a feed item | sheet closes, map flies to that mark and opens its details |
-| F5 | Switch to a party without Maria | Maria's marks, comments and captures aren't in that party's feed |
+| F5 | Switch to an ecosystem without Maria | Maria's marks, comments and captures aren't in that ecosystem's feed |
 
 ### Behavior
-- B1: Reload the page; all marks, names, parties, landmarks and the selected board are still there.
+- B1: Reload the page; all marks, names, ecosystems, weekly wins, landmarks and the selected board are still there.
 - B2: Reset clears everything and starts a new game with fresh simulated players and landmarks.
 - B3: Within 30 seconds of play, a simulated player adds a mark and a message appears.
 - B4: The leaderboard order and acres match the tooltip on each territory, on every board.
@@ -248,8 +297,10 @@ Run after `blankGame()`.
 - X5: Add 200 marks, alternating between you and Jake → each new mark appears in under 1 second, and areas never go negative.
 - X6: Remove one of 200 marks → the replay finishes in under 2 seconds.
 - X7: On an iPhone (Safari) and an Android phone (Chrome): every screen is usable one-handed, nothing is cut off, pinch zoom works, and no tap ever creates a mark by accident.
-- X8: Create 10 parties → the board selector lists them all, and switching is instant.
-- X9: 8 random games of 200 marks among 3 players, then remove one mark → no clipping errors in the console, and overlap between any two territories under 0.05 acres.
+- X8: Create 10 ecosystems → the board selector lists them all, and switching is instant.
+- X10: Dark mode: every screen and sheet is dark, map labels are readable, and text contrast is at least 4.5:1 (checked with the browser's accessibility tools).
+- X11: 200 marks in one cluster (all trying to merge) → each new mark appears in under 1 second; no circle is ever larger than 2,640 ft in radius.
+- X9: 8 random games of 200 marks among 3 players, spread over 3 weeks so marks fade, then remove one mark → no clipping errors in the console, and overlap between any two territories under 0.05 acres.
 
 ### Validation results, near-reclaim rule (2026-12-03, Caleb Chandler; approved by Charlie Wilson and merged into main)
 - **Automated, 100 checks passed,** including the new R1–R3 and the changed C3, C4 and C7.
@@ -264,9 +315,10 @@ Run after `blankGame()`.
 ## Team workflow
 | Person | Spec sections | Features |
 |---|---|---|
-| Charlie Wilson (zoo2451, repo owner) | Purpose, Users, Platform and structure, Calculations (projection, hull, area, perimeter, boards and replay) | Repo setup, map and marks, convex hull, area, territory names, parties, mark details (name, description, photo) and comments, GitHub Pages deploy |
-| Caleb Chandler (cjchand11) | Inputs, Outputs, Screens, Calculations (capture, records, landmarks, simulated players), Out of scope, Validation plan | Capture rule and polygon clipping, mark removal, simulated players, leaderboard, map design, Stats screen, landmarks, location tracking, Mark your territory flow, Feed, welcome screen, phone layout, running validation and recording results |
+| Charlie Wilson (zoo2451, repo owner) | Purpose, Users, Platform and structure, Calculations (projection, scent circles and merging, olfactory bowl, area, perimeter, boards and replay, weekly challenge) | Repo setup, map and marks, scent circles and merging, olfactory bowl, area, territory names, ecosystems and weekly challenges, mark details (name, description, photo) and comments, GitHub Pages deploy |
+| Caleb Chandler (cjchand11) | Inputs, Outputs, Screens, Calculations (capture, scent fade, records, landmarks, simulated players), Out of scope, Validation plan | Capture rule and polygon clipping, scent fade, mark removal, simulated players, leaderboard, map design and dark mode, Stats screen, landmarks, location tracking, Mark your territory flow, Feed, welcome screen, phone layout, running validation and recording results |
 
+*Proposed 2026-12-07 (scent-circles branch), needs Caleb's agreement: Charlie takes scent circles, the bowl, ecosystems and weekly challenges; Caleb takes the fade and dark mode.*
 *Split confirmed by Caleb on 2026-12-03. Caleb's marking-flow change also replaced the mark popup from Charlie's mark-details feature with the Mark details sheet.*
 
 **How we work together**
