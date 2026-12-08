@@ -401,3 +401,9 @@
 
 **Summary of response:** Reviewed the rubric against the repository and confirmed the live app loads with its validation helpers available. Identified the remaining repository, real-device, teamwork, and presentation gaps that need attention; no app or spec edits made yet.
 **Files changed:** prompt-logs/cjchand11.md
+## 2026-12-08 11:30 (local time)
+**Prompt:**
+> charlie_notified=Yes, phone_checks=Yes — I can run them
+
+**Summary of response:** Updated the spec's stale branch status to say the implementation is merged into `main`, without changing its Calculations section; the real-device checks remain outstanding.
+**Files changed:** spec.md, prompt-logs/cjchand11.md
