@@ -106,3 +106,10 @@
 
 **Summary of response:** Updated local main and inspected the intended scent-circles branch. It contains the scent-circle implementation but leaves scent fade and dark mode unfinished, with related validation cases not yet run; asked whether to merge now or wait until those assigned features are complete.
 **Files changed:** prompt-logs/cjchand11.md
+
+## 2026-12-08 10:50 (local time)
+**Prompt:**
+> Complete those things, then merge
+
+**Summary of response:** Will implement the assigned scent-fade and dark-mode features on the scent-circles branch, run the spec validations, and merge into main afterward.
+**Files changed:** prompt-logs/cjchand11.md
